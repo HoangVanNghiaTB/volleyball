@@ -24,6 +24,7 @@ export function createCamera() {
   let widen = 1; // tự mở thêm khi bóng sắp ra khỏi hình
   let snap = true;
   let lift = 0; // 0..1, camera đang bay lên theo cú nhảy
+  let nape = false; // đang ở góc sau gáy: từ lúc phát tới khi tiếp đất
   const look = new THREE.Vector3();
   const jumpPosition = new THREE.Vector3();
   const jumpTarget = new THREE.Vector3();
@@ -54,7 +55,7 @@ export function createCamera() {
     );
   }
 
-  function compose(player, { ball, landing, serving, replay }) {
+  function compose(player, { ball, landing, replay }) {
     if (replay) {
       // Xem lại: đứng chéo góc, quay theo bóng
       wantedPosition.set(COURT.width / 2 + 6.5, 4.5, COURT.length / 2 + 2);
@@ -83,10 +84,10 @@ export function createCamera() {
       return;
     }
     const z = clamp(player.z + CAMERA.distance, CAMERA.minZ - shorter, CAMERA.maxZ - shorter);
-    if (serving) {
-      // Lúc phát: đứng yên sau lưng, thấy trọn sân
-      wantedPosition.set(player.x * 0.25, CAMERA.height, z);
-      wantedTarget.set(player.x * 0.25, 0, lookAt(z));
+    if (nape) {
+      // Lúc phát: bám ngay sau gáy, nhảy thì lên theo
+      wantedPosition.set(player.x, CAMERA.napeHeight + player.y * CAMERA.napeRise, player.z + CAMERA.napeDistance);
+      wantedTarget.set(player.x * 0.4, 0.5 + player.y * 0.6, -COURT.length * 0.2);
       return;
     }
     wantedPosition.set(player.x * 0.5, CAMERA.height, z);
@@ -120,7 +121,10 @@ export function createCamera() {
 
   // player: vị trí nhân vật; ball: vị trí bóng đang bay hoặc null
   function update(player, dt, { ball = null, landing = null, serving = false, replay = false } = {}) {
-    compose(player, { ball, landing, serving, replay });
+    if (replay || index !== 0) nape = false;
+    else if (serving) nape = true;
+    else if (player.y <= 0) nape = false;
+    compose(player, { ball, landing, replay });
     wide = !replay && index <= 1;
     updateBase();
     if (snap) {
@@ -129,14 +133,15 @@ export function createCamera() {
       snap = false;
       lift = 0;
     } else {
-      position.lerp(wantedPosition, smooth(CAMERA.followSmoothness, dt));
-      target.lerp(wantedTarget, smooth(CAMERA.rotationSmoothness, dt));
+      // Góc sau gáy bám sát hơn để kịp theo cú nhảy
+      position.lerp(wantedPosition, smooth(nape ? 0.18 : CAMERA.followSmoothness, dt));
+      target.lerp(wantedTarget, smooth(nape ? 0.18 : CAMERA.rotationSmoothness, dt));
     }
     camera.position.copy(position);
     look.copy(target);
 
-    // Mình nhảy thì camera bay lên theo đầu và chúi xuống sân đối phương (trừ góc truyền hình, xem lại)
-    const wanted = replay || index === 2 ? 0 : clamp(player.y / CAMERA.jumpFull, 0, 1);
+    // Nhảy đập, chắn: camera bay lên trên đỉnh đầu, chúi xuống sân đối phương (trừ lúc phát, truyền hình, xem lại)
+    const wanted = replay || nape || index === 2 ? 0 : clamp(player.y / CAMERA.jumpFull, 0, 1);
     lift += (wanted - lift) * smooth(wanted > lift ? 0.2 : 0.08, dt);
     if (lift > 0.001) {
       jumpPosition.set(player.x * 0.7, CAMERA.jumpHeight, Math.max(5, player.z + CAMERA.jumpDistance));
