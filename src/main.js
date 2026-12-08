@@ -54,10 +54,23 @@ let drill = null; // khác null khi luyện tập
 let bots = [];
 let prediction = null;
 let previous; // vị trí ở bước trước, để nội suy hình ảnh
+let record = []; // diễn biến pha bóng đang chơi
+let lastRecord = []; // pha vừa xong
+let replay = null; // { frames, index } khi đang xem lại
 
 const snapshot = () => ({
   players: game.players.map(({ x, y, z }) => ({ x, y, z })),
   ball: { x: game.ball.x, y: game.ball.y, z: game.ball.z },
+});
+
+// Một khung để xem lại: đủ thông tin cho việc vẽ
+const frameOf = (events) => ({
+  players: game.players.map((p) => ({ ...p, action: p.action && { ...p.action }, dive: p.dive && { ...p.dive } })),
+  ball: { ...game.ball },
+  serverId: game.serverId,
+  phase: game.phase,
+  serve: game.serve && { ...game.serve },
+  events,
 });
 
 const menu = createMenu(document.querySelector('#menu'), settings, {
@@ -88,7 +101,12 @@ function open(name) {
 function reset() {
   characters.forEach((character, id) => {
     character.group.visible = id < game.players.length;
+    character.emote(null);
   });
+  record = [];
+  lastRecord = [];
+  replay = null;
+  view.cut();
   ballView.group.visible = false;
   prediction = null;
   previous = snapshot();
@@ -153,12 +171,27 @@ function playBallSound(event) {
   else if (event.type === 'net' || event.type === 'antenna') audio.play('net');
 }
 
+// Phần hình của một sự kiện, dùng cả khi chơi lẫn khi xem lại
+function show(event) {
+  if (event.type === 'swing') {
+    characters[event.id].contact('spike', event.at);
+    audio.play('spike');
+  } else if (event.type === 'contact' && event.hit) {
+    characters[event.id].contact(event.action, event.at);
+    audio.play(event.action === 'spike' || event.action === 'block' ? 'spike' : 'hit');
+  } else if (event.type === 'point') {
+    game.players.forEach((player, id) => characters[id].emote(player.team === event.winner ? 'cheer' : 'sad'));
+  } else if (event.type === 'ball') {
+    playBallSound(event.event);
+  }
+}
+
 function handle(events) {
   for (const event of events) {
+    show(event);
     if (event.type === 'launch') {
       prediction = predictLanding(game.ball);
     } else if (event.type === 'contact') {
-      if (event.hit) audio.play(event.action === 'spike' || event.action === 'block' ? 'spike' : 'hit');
       if (event.id === 0) message.show(describeContact(event));
     } else if (event.type === 'point') {
       const who = event.winner === 1 ? 'Điểm cho bạn' : 'Điểm cho đối thủ';
@@ -170,14 +203,17 @@ function handle(events) {
     } else if (event.type === 'serve') {
       prediction = null;
       previous = snapshot(); // đội hình xếp lại tức thì, không trượt
+      lastRecord = record;
+      record = [];
     } else if (event.type === 'attempt') {
       previous = snapshot();
+      lastRecord = record;
+      record = [];
       message.clear();
     } else if (event.type === 'drill') {
       message.show(event.success ? 'Đạt!' : 'Chưa đạt');
       audio.play(event.success ? 'good' : 'bad');
     } else if (event.type === 'ball') {
-      playBallSound(event.event);
       if (event.event.type !== 'floor') continue;
       prediction = null;
       if (drill?.type === 'free') message.show(event.event.inBounds ? 'Trong sân' : 'Ngoài sân');
@@ -201,8 +237,11 @@ function handleKeys() {
     if (screen === 'training' || screen === 'help') return open('main');
   }
   if (screen !== null) return;
-  if (input.consume('KeyC')) view.next();
+  if (input.consume('KeyC')) message.show(`Camera: ${view.next()}`);
   if (wheel) view.zoomBy(wheel);
+  if (input.consume('KeyV')) toggleReplay();
+  if (replay) return;
+  if (input.consume('KeyT')) characters[0].emote('wave');
 
   const player = game.players[0];
   const feeds = {
@@ -219,15 +258,49 @@ function handleKeys() {
   }
 }
 
+// Xem lại pha đang chơi; mới sang pha khác thì xem pha vừa xong
+function toggleReplay() {
+  if (replay) return endReplay();
+  const firstLaunch = (frames) => frames.findIndex((f) => f.events.some((e) => e.type === 'launch'));
+  const frames = firstLaunch(record) >= 0 ? record : lastRecord;
+  const start = firstLaunch(frames);
+  if (start < 0) return message.show('Chưa có pha bóng để xem lại');
+  // Bỏ đoạn đứng chờ, bắt đầu ngay trước cú đánh đầu tiên
+  replay = { frames: frames.slice(Math.max(0, start - 45)), index: 0 };
+  view.cut();
+  message.show('Xem lại · bấm V để thoát', 1500);
+}
+
+function endReplay() {
+  replay = null;
+  previous = snapshot();
+  accumulator = 0;
+  view.cut();
+  input.clear();
+}
+
+function stepReplay() {
+  const index = Math.floor(replay.index);
+  replay.index += 0.6; // chậm hơn thật một chút
+  const next = Math.floor(replay.index);
+  if (next >= replay.frames.length) return endReplay();
+  if (next > index) replay.frames[next].events.forEach(show);
+}
+
 function step() {
   previous = snapshot();
   const wasAirborne = game.players[0].y > 0;
+  let events;
   if (drill) {
-    handle(stepDrill(drill, readCommand(), FIXED_STEP));
+    events = stepDrill(drill, readCommand(), FIXED_STEP);
   } else {
     const commands = game.players.map((_, id) => (id === 0 ? readCommand() : bots[id](game)));
-    handle(stepGame(game, commands, FIXED_STEP));
+    events = stepGame(game, commands, FIXED_STEP);
   }
+  handle(events);
+  // Không ghi lúc đội hình vừa xếp lại, để pha mới bắt đầu gọn
+  if (!events.some((e) => e.type === 'serve' || e.type === 'attempt')) record.push(frameOf(events));
+  if (record.length > 900) record.shift();
   const airborne = game.players[0].y > 0;
   if (airborne !== wasAirborne) audio.play(airborne ? 'jump' : 'land');
 
@@ -256,43 +329,54 @@ renderer.setAnimationLoop((time) => {
   if (running) {
     accumulator += frame;
     while (accumulator >= FIXED_STEP && screen === null) {
-      step();
+      if (replay) stepReplay();
+      else step();
       accumulator -= FIXED_STEP;
     }
   }
 
-  const alpha = Math.min(1, accumulator / FIXED_STEP);
-  const blend = (from, to, vector) =>
-    vector.set(lerp(from.x, to.x, alpha), lerp(from.y, to.y, alpha), lerp(from.z, to.z, alpha));
+  // Đang xem lại thì vẽ từ khung đã ghi thay cho trạng thái trận
+  const shown = replay ? replay.frames[Math.floor(replay.index)] : game;
+  const from = replay ? replay.frames[Math.max(0, Math.floor(replay.index) - 1)] : previous;
+  const alpha = replay ? replay.index % 1 : Math.max(0, Math.min(1, accumulator / FIXED_STEP));
+  const blend = (a, b, vector) =>
+    vector.set(lerp(a.x, b.x, alpha), lerp(a.y, b.y, alpha), lerp(a.z, b.z, alpha));
   // Khi tạm dừng thì tư thế đứng yên
-  const animationTime = screen === 'pause' ? 0 : frame;
+  const animationTime = screen === 'pause' ? 0 : frame * (replay ? 0.6 : 1);
 
-  game.players.forEach((player, id) => {
+  const { ball } = shown;
+  const showBall = !game.practice || shown.phase === 'serve' || ball.active || ball.grounded;
+  ballView.group.visible &&= showBall;
+  if (showBall) ballView.update(ball, blend(from.ball, ball, ballPosition), replay ? null : prediction, animationTime);
+  const flying = showBall && ball.active ? ballPosition : null;
+
+  shown.players.forEach((player, id) => {
     const { group, animate } = characters[id];
-    blend(previous.players[id], player, group.position);
+    blend(from.players[id], player, group.position);
     group.rotation.y = player.facing;
     let serve = null;
-    if (id === game.serverId) {
-      if (game.phase === 'serve') serve = 'hold';
-      else if (game.phase === 'rally' && game.serve && !game.serve.hit && game.serve.style === 'overhand') serve = 'toss';
+    if (id === shown.serverId) {
+      if (shown.phase === 'serve') serve = 'hold';
+      else if (shown.phase === 'rally' && shown.serve && !shown.serve.hit && shown.serve.style === 'overhand') serve = 'toss';
     }
-    animate(player, animationTime, serve);
+    animate(player, animationTime, { serve, ball: flying });
   });
-
-  const { ball } = game;
-  const showBall = !game.practice || game.phase === 'serve' || ball.active || ball.grounded;
-  if (showBall) ballView.update(ball, blend(previous.ball, ball, ballPosition), prediction, animationTime);
   zone.update(drill?.zone);
 
   // Vòng dưới chân người chơi sáng lên khi bóng đang trong tầm đánh
-  const player = game.players[0];
+  const player = shown.players[0];
   const types = player.y > 0 ? ['spike'] : ['receive', 'set'];
   const inReach =
-    ball.active && !ball.grounded &&
+    !replay && ball.active && !ball.grounded &&
     (types.some((type) => reach(player, ball, type) !== null) || blockReach(player, ball) !== null);
   reachRing.update(characters[0].group.position, inReach);
 
-  view.update(characters[0].group.position, frame, showBall && ball.active ? ballPosition : null);
+  view.update(characters[0].group.position, frame, {
+    ball: flying,
+    landing: replay ? null : prediction,
+    serving: !replay && game.phase === 'serve' && game.serverId === 0,
+    replay: replay !== null,
+  });
   aim.update(input.pointer, view.camera);
   staminaBar.style.width = `${player.stamina * 100}%`;
   hud.update(game, drill, settings.hints);

@@ -47,6 +47,20 @@ export const COLORS = {
   aim: 0xf2c14e,
 };
 
+// Camera góc "Theo người". Smoothness: phần khoảng cách đi được mỗi khung 60 Hz
+export const CAMERA = {
+  height: 5.5,
+  distance: 8, // phía sau nhân vật
+  minZ: 8, // không áp sát lưới khi nhân vật lên trước
+  maxZ: 16.5,
+  horizontalFov: 75, // độ
+  minPitch: 14, // góc chúi xuống (độ), giảm khi bóng bay cao
+  maxPitch: 32,
+  followSmoothness: 0.09,
+  rotationSmoothness: 0.11,
+  maxWiden: 1.3, // tự mở góc tối đa để giữ bóng trong hình
+};
+
 // Bước thời gian cố định của logic game
 export const FIXED_STEP = 1 / 60;
 

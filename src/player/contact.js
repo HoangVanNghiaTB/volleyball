@@ -151,7 +151,7 @@ function startDive(player, command) {
 }
 
 // Gọi mỗi bước, sau updatePlayer. Trả về sự kiện hoặc null:
-//   { type, hit: true, quality, reason }  chạm được bóng
+//   { type, hit: true, quality, reason, at }  chạm được bóng tại điểm at
 //   { type, hit: false }                  vung hụt
 export function updateContact(player, ball, command, dt, random = Math.random) {
   player.cooldown = Math.max(0, player.cooldown - dt);
@@ -188,10 +188,11 @@ export function updateContact(player, ball, command, dt, random = Math.random) {
   if (type === 'block') {
     const distance = playable ? blockReach(player, ball) : null;
     if (distance !== null) {
+      const at = { x: ball.x, y: ball.y, z: ball.z };
       const quality = block(player, ball, distance, random);
       player.action = { type, time: 0, done: true };
       player.cooldown = spec.recovery;
-      return { type, hit: true, quality, reason: null };
+      return { type, hit: true, quality, reason: null, at };
     }
   }
 
@@ -210,7 +211,7 @@ export function updateContact(player, ball, command, dt, random = Math.random) {
       launchBall(ball, from, outgoing(type, from, target, quality));
       player.action = { type, time: 0, done: true };
       player.cooldown = spec.recovery;
-      return { type, hit: true, quality, reason };
+      return { type, hit: true, quality, reason, at: from };
     }
   }
 

@@ -96,6 +96,7 @@ function hitOverhand(game, random) {
   onTouch(game.match, game.serverId, server.team);
   server.action = { type: 'spike', time: 0, done: true };
   server.cooldown = 0.4;
+  return from;
 }
 
 function startServe(game, command) {
@@ -143,7 +144,8 @@ function separate(players) {
 
 // commands[i] là lệnh của người i. Trả về các sự kiện trong bước này:
 //   { type: 'launch' }                     bóng đổi đường bay
-//   { type: 'contact', id, action, hit }   có người chạm hoặc vung hụt
+//   { type: 'contact', id, action, hit, at }  có người chạm hoặc vung hụt
+//   { type: 'swing', id, at }              đánh quả phát cao tay
 //   { type: 'ball', event }                sự kiện vật lý
 //   { type: 'point', winner, reason, setWinner, matchWinner }
 //   { type: 'serve' }                      đã xếp lại đội hình để phát
@@ -173,8 +175,8 @@ export function stepGame(game, commands, dt = FIXED_STEP, random = Math.random) 
     game.timer += dt;
     holdBall(game, Math.sin((Math.PI / 2) * (game.timer / SERVE.tossTime)) * 1.1);
     if (game.timer < SERVE.tossTime) return events;
-    hitOverhand(game, random);
-    events.push({ type: 'launch' });
+    const at = hitOverhand(game, random);
+    events.push({ type: 'swing', id: game.serverId, at }, { type: 'launch' });
   } else if (game.phase === 'rally' || game.phase === 'practice') {
     for (let id = 0; id < game.players.length; id++) {
       // Đang tung để nhảy phát thì chỉ người phát được đánh
