@@ -16,10 +16,9 @@ export function createAim() {
     marker.add(mesh);
   }
 
-  const maxX = COURT.width / 2 + COURT.freeZone;
-  const maxZ = COURT.length / 2 + COURT.freeZone;
-
   function update(pointer, camera) {
+    const maxX = COURT.width / 2 + COURT.freeZone;
+    const maxZ = COURT.length / 2 + COURT.freeZone;
     camera.updateMatrixWorld();
     raycaster.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), camera);
     // Chuột chỉ lên trời thì giữ điểm cũ

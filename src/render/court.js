@@ -19,6 +19,13 @@ function box(w, h, d, mat, x, y, z) {
   return mesh;
 }
 
+// Một sợi lưới: không đổ bóng để sàn sau lưới không bị tối
+function strand(w, h, mat, x, y) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  mesh.position.set(x, y, 0);
+  return mesh;
+}
+
 function createFloor() {
   const { width, length, freeZone } = COURT;
   const group = new THREE.Group();
@@ -57,27 +64,28 @@ function createLines() {
 function createNet() {
   const { width, netHeight } = COURT;
   const group = new THREE.Group();
-  const netMat = material(COLORS.net);
+  // Sợi lưới mảnh và trong để không che sân đối phương
+  const netMat = new THREE.MeshBasicMaterial({ color: COLORS.net, transparent: true, opacity: 0.55, depthWrite: false });
   const tapeMat = material(COLORS.line);
   const postMat = material(COLORS.post);
   const bottom = netHeight - NET.depth;
   const postX = width / 2 + NET.postOffset;
 
   // Mắt lưới: các sợi dọc và ngang
-  const cell = 0.1;
-  const thread = 0.008;
+  const cell = 0.16;
+  const thread = 0.007;
   const columns = Math.round((postX * 2) / cell);
   for (let i = 0; i <= columns; i++) {
     const x = -postX + (i * postX * 2) / columns;
-    group.add(box(thread, NET.depth, thread, netMat, x, bottom + NET.depth / 2, 0));
+    group.add(strand(thread, NET.depth, netMat, x, bottom + NET.depth / 2));
   }
   const rows = Math.round(NET.depth / cell);
   for (let i = 0; i <= rows; i++) {
-    group.add(box(postX * 2, thread, thread, netMat, 0, bottom + (i * NET.depth) / rows, 0));
+    group.add(strand(postX * 2, thread, netMat, 0, bottom + (i * NET.depth) / rows));
   }
 
   // Băng trắng mép trên; mép trên đúng bằng netHeight
-  group.add(box(postX * 2, 0.07, 0.03, tapeMat, 0, netHeight - 0.035, 0));
+  group.add(box(postX * 2, 0.05, 0.03, tapeMat, 0, netHeight - 0.025, 0));
 
   for (const side of [-1, 1]) {
     group.add(box(0.1, netHeight + 0.1, 0.1, postMat, side * postX, (netHeight + 0.1) / 2, 0));

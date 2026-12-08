@@ -3,6 +3,13 @@
 // Lưới nằm ở z = 0; đội của người chơi ở phía z dương.
 
 export const COURTS = {
+  '1v1': {
+    length: 9,
+    width: 4.5,
+    attackLine: 1.5,
+    netHeight: 2.24,
+    freeZone: 2.5,
+  },
   '2v2': {
     length: 12,
     width: 6,
@@ -19,7 +26,17 @@ export const COURTS = {
   },
 };
 
-export const COURT = COURTS['2v2'];
+// Sân của trận đang tính. Logic gọi useCourt(chế độ) đầu mỗi bước,
+// nên nhiều trận khác chế độ chạy chung một tiến trình (máy chủ) vẫn đúng.
+export const COURT = { ...COURTS['2v2'] };
+export const useCourt = (mode) => Object.assign(COURT, COURTS[mode]);
+
+// Chế độ chơi. teams: đội của từng người (1 = phía người chơi)
+export const MODES = {
+  '2v2': { name: '2 đấu 2', teams: [1, 1, -1, -1], pointsPerSet: 15, solo: false, passLift: 0 },
+  // 1 đấu 1: một người được chạm 3 lần; quả tự đỡ, tự chuyền bổng thêm để kịp chạy tới
+  '1v1': { name: '1 đấu 1', teams: [1, -1], pointsPerSet: 11, solo: true, passLift: 0.7 },
+};
 
 export const NET = {
   depth: 1, // chiều cao của tấm lưới
@@ -47,18 +64,27 @@ export const COLORS = {
   aim: 0xf2c14e,
 };
 
-// Camera góc "Theo người". Smoothness: phần khoảng cách đi được mỗi khung 60 Hz
+// Camera sau lưng, cao và góc rộng. Smoothness: phần khoảng cách đi được mỗi khung 60 Hz
 export const CAMERA = {
-  height: 5.5,
-  distance: 8, // phía sau nhân vật
-  minZ: 8, // không áp sát lưới khi nhân vật lên trước
-  maxZ: 16.5,
-  horizontalFov: 75, // độ
-  minPitch: 14, // góc chúi xuống (độ), giảm khi bóng bay cao
-  maxPitch: 32,
+  height: 7.6, // đủ cao để nhìn qua mép lưới sang sân đối phương
+  distance: 4.8, // phía sau nhân vật
+  minZ: 10.8, // tính cho sân dài 12 m; không áp sát lưới khi nhân vật lên trước
+  maxZ: 14,
+  fov: 65, // góc nhìn dọc (độ)
+  otherFov: 47, // góc truyền hình, theo nhân vật, xem lại
+  servePitch: 34, // góc chúi xuống (độ)
+  minPitch: 24, // giảm khi bóng bay cao
+  maxPitch: 38,
   followSmoothness: 0.09,
   rotationSmoothness: 0.11,
-  maxWiden: 1.3, // tự mở góc tối đa để giữ bóng trong hình
+  maxWiden: 1.2, // tự mở góc tối đa để giữ bóng trong hình
+};
+
+// Vệt phía sau bóng
+export const TRAIL = {
+  seconds: 0.45, // dài bao lâu
+  width: 1.4, // so với bán kính bóng
+  opacity: 0.85,
 };
 
 // Bước thời gian cố định của logic game
@@ -68,11 +94,16 @@ export const PLAYER = {
   radius: 0.3, // khoảng cách tối thiểu tới lưới và mép khu vực
   runSpeed: 4, // m/s
   sprintSpeed: 6,
+  strafeSpeed: 3.2, // đi giữ mặt về điểm ngắm (Shift)
   acceleration: 28, // m/s², càng lớn càng ít trượt
   deceleration: 32,
-  airAcceleration: 4, // trên không khó đổi hướng
-  jumpSpeed: 4.7,
+  jumpSpeed: 4.7, // bot nhảy với lực này
+  jumpMinSpeed: 4, // người chơi bấm nhả nhanh
+  jumpMaxSpeed: 5.1, // giữ Space đủ jumpChargeTime
+  jumpChargeTime: 0.35,
+  chargeSpeedScale: 0.85, // đang tích lực thì chậm hơn chút
   jumpCarry: 0.45, // phần đà ngang còn lại khi bật nhảy
+  dashCarry: 0.7, // đang chạy nhanh mà nhảy thì bay xa hơn
   gravity: 12, // mạnh hơn thật để cú nhảy gọn
   landingTime: 0.12, // giây bị chậm sau khi tiếp đất
   landingSpeedScale: 0.4,
@@ -103,6 +134,19 @@ export const HIT = {
   spikeMinSpeed: 8, // m/s theo phương ngang, cú đập kém nhất
   spikeLobSpeed: 4.5, // ngắm ngắn hoặc đứng xa thì được đánh vòng chậm tới mức này
   spikeMaxSpeed: 17,
+  // Biến thể đập, theo phím giữ lúc chạm
+  powerBoost: 1.15, // giữ W: mạnh hơn nhưng khó trúng đích hơn
+  dashBoost: 1.12, // chạy nhanh lấy đà rồi nhảy
+  chipSpeed: 6.5, // giữ S: đánh nhẹ
+  curve: 4, // m/s², giữ A/D
+  dumpHold: 0.15, // trên không giữ W chừng này giây rồi bấm E: đẩy thẳng sang sân bên kia
+};
+
+// Chuyền: giữ E để tích lực
+export const SET = {
+  tapTime: 0.12, // bấm nhả nhanh hơn mức này là không tích lực
+  chargeTime: 0.6,
+  lift: 1.6, // ngắm gần: tích đầy thì bổng thêm chừng này
 };
 
 // zone: forward = trước người, height = độ cao đẹp nhất (tính từ chân),
@@ -149,6 +193,20 @@ export const SERVE = {
   error: 0.4, // bán kính lệch điểm ngắm (m)
   tossApex: 4.3, // nhảy phát: độ cao tung
   tossForward: 1.1,
+  // Người chơi tự phát: giữ chuột rồi thả để tung, giữ rồi thả lần nữa để đánh
+  chargeTime: 0.6, // giữ chừng này là đầy lực
+  manualMinApex: 3.3, // giữ chuột càng lâu tung càng cao
+  manualMaxApex: 5,
+  tossRange: 3.5, // bóng rơi đúng điểm ngắm, nhưng không tung xa quá chừng này (m)
+  swingWindow: 0.5,
+  // Kỹ thuật chỉ có khi nhảy phát, theo phím giữ lúc chạm bóng (gia tốc m/s²)
+  curve: 7, // A/D: bóng cong sang bên
+  float: 16, // S: bóng lắc trái phải
+  floatRate: 7, // độ nhanh của nhịp lắc
+  jumpMinSpeed: 9, // nhảy phát: tốc độ ngang theo lực giữ chuột
+  jumpMaxSpeed: 14,
+  powerSpeed: 1.4, // W: nhanh hơn chừng này lần
+  powerDip: 9, // và cắm xuống để vẫn vào sân
 };
 
 export const BOT = {
@@ -186,14 +244,20 @@ export const BLOCK = {
   handHigh: 2.8,
   ballBefore: 0.45, // bóng còn cách lưới chừng này phía đối phương
   ballAfter: 0.3, // hoặc vừa qua chừng này
-  stuffSize: 0.65, // chạm gần giữa hai tay thì dội thẳng xuống
-  stuffSpeed: 5,
+  stuffSize: 0.7, // chạm gần giữa hai tay: dội mạnh xuống đúng chỗ ngắm
+  stuffSpeed: 7, // m/s theo phương ngang
+  softSpeed: 4.5, // chạm lệch: vẫn sang sân bên kia nhưng chậm và kém chính xác
+  fingertip: 0.22, // bóng sát đầu ngón tay (tính từ mép trên) thì bật ra sau lưng
+  steer: 1, // giữ A/D: lệch thêm chừng này mét so với điểm ngắm
+  maxAngle: 1.4, // tay không bẻ bóng ngang quá mức này (ngang / sâu)
 };
 
 export const DIVE = {
   speed: 7, // m/s lúc bắt đầu lao
   slideTime: 0.42,
   recoverTime: 0.65, // nằm sân và đứng dậy
+  staminaCost: 0.3, // thiếu sức thì lao ngắn và đỡ kém
+  weakScale: 0.7,
 };
 
 export const DRILL_GOAL = 5; // số lần đạt để hoàn thành một bài tập

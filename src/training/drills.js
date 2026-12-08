@@ -13,10 +13,10 @@ const inZone = (zone, x, z) => Math.hypot(x - zone.x, z - zone.z) <= zone.radius
 
 export const DRILLS = {
   receive: { title: 'Đỡ bóng', tip: 'Chạy tới vòng trắng, bấm chuột trái khi bóng ngang hông. Đưa bóng vào vùng vàng.' },
-  set: { title: 'Chuyền hai', tip: 'Đứng dưới bóng, bấm E. Chuyền vào vùng vàng sát lưới.' },
-  spike: { title: 'Đập bóng', tip: 'Bóng bắt đầu rơi thì nhấn Space, rồi bấm chuột trái. Đập vào vùng vàng.' },
-  serve: { title: 'Phát bóng', tip: 'Ngắm vào vùng vàng rồi bấm chuột trái (hoặc E để nhảy phát).' },
-  block: { title: 'Chắn bóng', tip: 'Đứng ở vùng vàng. Bóng bên kia vừa rơi thì nhấn Space, rồi bấm chuột phải.' },
+  set: { title: 'Chuyền hai', tip: 'Đứng dưới bóng, ngắm vùng vàng sát lưới, bấm E (giữ lâu hơn để tích lực).' },
+  spike: { title: 'Đập bóng', tip: 'Bóng bắt đầu rơi thì nhả Space để nhảy, rồi bấm chuột trái. Đập vào vùng vàng.' },
+  serve: { title: 'Phát bóng', tip: 'Ngắm gần chân để tung, giữ-thả chuột trái; rồi ngắm vùng vàng, giữ-thả lần nữa để đánh.' },
+  block: { title: 'Chắn bóng', tip: 'Đứng ở vùng vàng. Bóng bên kia vừa rơi thì nhả Space, rồi bấm chuột phải. Ngắm chỗ muốn dội bóng xuống.' },
   dive: { title: 'Cứu bóng', tip: 'Bóng bay xa sang một bên: giữ phím hướng và bấm chuột phải để lao.' },
   free: { title: 'Tập tự do', tip: 'F: tung tới điểm ngắm · G: bóng bay sang · R: chuyền sẵn để đập' },
 };

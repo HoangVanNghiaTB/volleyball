@@ -60,3 +60,34 @@ test('chạy nhanh hết sức thì chậm lại, nghỉ thì hồi', () => {
   run(player, {}, PLAYER.sprintRecoverTime);
   assert.equal(player.stamina, 1);
 });
+
+test('hướng rồi nhảy thì bay theo hướng; nhảy rồi mới bấm hướng thì không lái được', () => {
+  const command = (extra) => ({ moveX: 0, moveZ: 0, sprint: false, jump: false, aimX: 0, aimZ: -3, ...extra });
+  const run = (before, after) => {
+    const player = createPlayer({ x: 0, z: 3 });
+    for (let i = 0; i < 20; i++) updatePlayer(player, command(before), FIXED_STEP);
+    const start = player.x;
+    updatePlayer(player, command({ ...before, jump: true }), FIXED_STEP);
+    while (player.y > 0) updatePlayer(player, command(after), FIXED_STEP);
+    return player.x - start;
+  };
+  assert.ok(run({ moveX: 1 }, {}) > 0.8);
+  assert.equal(run({}, { moveX: 1 }), 0);
+  assert.equal(run({ moveX: 1 }, { moveX: -1 }), run({ moveX: 1 }, {}));
+});
+
+test('bấm Space rồi mới bấm hướng thì vẫn nhảy tại chỗ; giữ hướng trước thì nhảy theo hướng', () => {
+  const command = (extra) => ({ moveX: 0, moveZ: 0, sprint: false, jump: false, aimX: 0, aimZ: -3, ...extra });
+  const run = (before, afterSpace) => {
+    const player = createPlayer({ x: 0, z: 3 });
+    for (let i = 0; i < 20; i++) updatePlayer(player, command(before), FIXED_STEP);
+    const start = player.x;
+    updatePlayer(player, command({ ...before, jumpHold: true }), FIXED_STEP); // bấm Space
+    for (let i = 0; i < 15; i++) updatePlayer(player, command({ ...afterSpace, jumpHold: true }), FIXED_STEP);
+    updatePlayer(player, command({ ...afterSpace, jumpHold: true, jump: true }), FIXED_STEP); // nhả
+    while (player.y > 0) updatePlayer(player, command(afterSpace), FIXED_STEP);
+    return player.x - start;
+  };
+  assert.equal(run({}, { moveX: 1 }), 0);
+  assert.ok(run({ moveX: 1 }, {}) > 1);
+});

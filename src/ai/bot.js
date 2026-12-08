@@ -1,15 +1,16 @@
 // Bot: đỡ → chuyền → đập. Tạo ra đúng dạng lệnh như người chơi, không "ăn gian":
 // chỉ biết đường bóng đang bay, phản ứng trễ và ngắm lệch theo độ khó.
 
-import { COURT, BALL, PLAYER, ACTIONS, FIXED_STEP, SERVE, BOT, BOT_LEVELS } from '../config.js';
+import { COURT, BALL, PLAYER, ACTIONS, FIXED_STEP, SERVE, BOT, BOT_LEVELS, useCourt } from '../config.js';
 import { stepBall } from '../physics/ball.js';
 import { reach, blockReach } from '../player/contact.js';
-import { TEAMS, homePosition } from '../rules/game.js';
+import { homePosition } from '../rules/game.js';
 
 const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 const between = (min, max, random) => min + random() * (max - min);
-const halfW = COURT.width / 2;
-const halfL = COURT.length / 2;
+const halfW = () => COURT.width / 2;
+const halfL = () => COURT.length / 2;
+const depthScale = () => COURT.length / 12; // các khoảng cách chuẩn tính cho sân 2v2
 const TIME_TO_PEAK = PLAYER.jumpSpeed / PLAYER.gravity;
 
 // Đường bóng từ giờ tới lúc chạm sân
@@ -26,7 +27,7 @@ function forecast(ball) {
   return {
     apex,
     landing,
-    inBounds: Math.abs(landing.x) <= halfW + BALL.lineTolerance && Math.abs(landing.z) <= halfL + BALL.lineTolerance,
+    inBounds: Math.abs(landing.x) <= halfW() + BALL.lineTolerance && Math.abs(landing.z) <= halfL() + BALL.lineTolerance,
     // Lúc bóng đi xuống tới độ cao này
     at: (height) => path.find((p) => !(p.vy > 0) && p.y <= height) ?? landing,
   };
@@ -37,8 +38,8 @@ function openSpot(game, team, random) {
   const opponents = game.players.filter((p) => p.team !== team);
   let best;
   for (const x of [-0.8, -0.4, 0, 0.4, 0.8]) {
-    for (const depth of [1.6, 3, 4.4, halfL - 0.7]) {
-      const spot = { x: x * halfW, z: -team * depth };
+    for (const depth of [halfL() * 0.27, halfL() * 0.5, halfL() * 0.73, halfL() - 0.7]) {
+      const spot = { x: x * halfW(), z: -team * depth };
       const room = Math.min(...opponents.map((p) => Math.hypot(p.x - spot.x, p.z - spot.z)));
       const score = room + random() * 1.2;
       if (!best || score > best.score) best = { ...spot, score };
@@ -55,7 +56,8 @@ function spread(target, radius, random) {
 
 // humanMate: đồng đội là người thật, bot phải nhường và chuyền theo vị trí của họ
 export function createBot(id, level = 'normal', random = Math.random, { humanMate = false } = {}) {
-  const team = TEAMS[id];
+  let team = 1; // đọc từ trận đấu ở mỗi bước
+  let solo = false; // 1 đấu 1: tự đỡ, tự chuyền, tự đập
   const mateId = id ^ 1;
   const skill = BOT_LEVELS[level];
   let plan = null; // quyết định cho đường bóng hiện tại
@@ -75,15 +77,20 @@ export function createBot(id, level = 'normal', random = Math.random, { humanMat
     key = next;
 
     const touches = Math.min(teamTouches(game), 2);
-    const mate = game.players[mateId];
+    const mate = solo ? null : game.players[mateId];
     let aim;
-    if (touches === 0) {
+    if (solo && touches < 2) {
+      // Tự đưa bóng lên gần lưới, ít phải chạy
+      const x = clamp(flight.landing.x * 0.6, halfW() - 0.7);
+      const depth = touches === 0 ? BOT.setterDepth : BOT.attackDepth;
+      aim = spread({ x, z: team * depth }, skill.aimError * 0.4, random);
+    } else if (touches === 0) {
       // Đỡ lên vị trí chuyền gần lưới
       const x = humanMate ? clamp(mate.x * 0.7, 1.8) : 0;
       aim = spread({ x, z: team * BOT.setterDepth }, skill.aimError * 0.5, random);
     } else if (touches === 1) {
       // Chuyền cho đồng đội đập
-      aim = spread({ x: clamp(mate.x, halfW - 0.7), z: team * BOT.attackDepth }, skill.aimError * 0.5, random);
+      aim = spread({ x: clamp(mate.x, halfW() - 0.7), z: team * BOT.attackDepth }, skill.aimError * 0.5, random);
     } else {
       aim = spread(openSpot(game, team, random), skill.aimError, random);
     }
@@ -96,7 +103,8 @@ export function createBot(id, level = 'normal', random = Math.random, { humanMat
       miss: random() < skill.missChance,
       attack: random() < skill.attackChance,
       tip: random() < skill.tipChance,
-      closest: distance(game.players[id]) < distance(mate) || (distance(game.players[id]) === distance(mate) && id < mateId),
+      closest: solo || distance(game.players[id]) < distance(mate) ||
+        (distance(game.players[id]) === distance(mate) && id < mateId),
       pressed: false,
       jumped: false,
       apex: flight.apex,
@@ -111,6 +119,7 @@ export function createBot(id, level = 'normal', random = Math.random, { humanMat
   function isMine(game, flight) {
     const { rally } = game.match;
     if (rally.serving && game.match.servingTeam === team) return false;
+    if (solo) return true;
     // Luật: không chạm hai lần liên tiếp
     if (teamTouches(game) > 0) return rally.lastPlayer !== id;
     if (!humanMate) return plan.closest;
@@ -170,10 +179,11 @@ export function createBot(id, level = 'normal', random = Math.random, { humanMat
     const attack = flight.at(Math.min(BOT.spikeHeight, plan.apex - 0.1));
     if (Math.abs(attack.z) > BOT.blockRange) return false;
     // Người đứng gần đường tấn công hơn sẽ chắn
-    const mate = game.players[mateId];
-    const mine = Math.abs(player.x - attack.x);
-    const theirs = Math.abs(mate.x - attack.x);
-    if (player.y === 0 && (humanMate || mine > theirs || (mine === theirs && id > mateId))) return false;
+    if (!solo && player.y === 0) {
+      const mine = Math.abs(player.x - attack.x);
+      const theirs = Math.abs(game.players[mateId].x - attack.x);
+      if (humanMate || mine > theirs || (mine === theirs && id > mateId)) return false;
+    }
 
     command.aimX = attack.x;
     command.aimZ = -team * 3;
@@ -248,7 +258,10 @@ export function createBot(id, level = 'normal', random = Math.random, { humanMat
   }
 
   return function bot(game) {
+    useCourt(game.mode);
     const player = game.players[id];
+    team = player.team;
+    solo = game.match.solo;
     const command = { moveX: 0, moveZ: 0, sprint: false, jump: false, action: null, aimX: 0, aimZ: -team * 3 };
 
     const serving = game.phase === 'serve' || (game.phase === 'rally' && game.serve && !game.serve.hit);
@@ -293,14 +306,15 @@ export function createBot(id, level = 'normal', random = Math.random, { humanMat
     if (tryBlock(command, player, game, flight)) return command;
 
     // Không giữ bóng: vào vị trí cho pha tiếp theo
-    const side = id % 2 === 0 ? 1 : -1;
-    let target = { x: 1.4 * side, z: team * BOT.defenseDepth };
+    const side = solo ? 0 : id % 2 === 0 ? 1 : -1;
+    const defense = team * BOT.defenseDepth * depthScale();
+    let target = { x: 1.4 * side, z: defense };
     if (flight.landing.z * team > 0) {
       if (touches === 0 && flight.inBounds) target = { x: 0.8 * side, z: team * BOT.setterDepth };
       else if (touches === 1) target = { x: 1.8 * side, z: team * 2.6 }; // lấy đà chờ chuyền
     } else if (game.match.rally.serving && game.match.servingTeam === team) {
       target = homePosition(game, id);
-      if (game.serverId === id) target = { x: 1.4 * side, z: team * BOT.defenseDepth };
+      if (game.serverId === id) target = { x: 1.4 * side, z: defense };
     }
     moveTo(command, player, target);
     return command;

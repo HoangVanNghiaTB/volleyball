@@ -9,17 +9,17 @@ import { createMatch, startRally, onTouch, onBallEvent } from '../src/rules/matc
 const idle = { moveX: 0, moveZ: 0, sprint: false, jump: false, action: null, aimX: 0, aimZ: -3 };
 
 // Người chắn đã ở đỉnh nhảy, bóng đập từ sân bên kia bay tới
-function block(offsetX, depth = 0.5) {
+function block(offsetX, depth = 0.5, { height = 3, aimX = 0, aimZ = -3 } = {}) {
   const player = createPlayer({ x: 0, z: depth });
   player.y = 0.85;
   const ball = createBall();
-  launchBall(ball, { x: offsetX, y: 3, z: -0.8 }, { x: 0, y: -1, z: 12 });
+  launchBall(ball, { x: offsetX, y: height, z: -0.8 }, { x: 0, y: -1, z: 12 });
   let result = null;
-  let command = { ...idle, action: 'special' };
+  let command = { ...idle, aimX, aimZ, action: 'special' };
   for (let i = 0; i < 20 && !result; i++) {
     player.y = 0.85;
     result = updateContact(player, ball, command, FIXED_STEP, () => 0.5);
-    command = idle;
+    command = { ...command, action: null }; // chuột vẫn ngắm chỗ cũ
     if (!result) stepBall(ball, FIXED_STEP);
   }
   const events = [];
@@ -34,10 +34,32 @@ test('chắn giữa tay: bóng dội xuống sân đối phương', () => {
   assert.ok(ball.z < 0);
 });
 
-test('chắn chạm mép tay: bóng bật lên bên sân mình để đồng đội cứu', () => {
+test('chắn lệch tay: bóng vẫn sang sân đối phương, chỉ yếu hơn', () => {
   const { result, ball } = block(0.45);
   assert.ok(result.hit && result.quality < 0.75);
+  assert.ok(ball.z < 0);
+});
+
+test('bóng sượt đầu ngón tay thì bật ra sau lưng người chắn', () => {
+  const { result, ball } = block(0, 0.5, { height: 3.75 });
+  assert.equal(result.style, 'fingertip');
   assert.ok(ball.z > 0);
+});
+
+test('bóng chắn đi về phía con trỏ chuột', () => {
+  const left = block(0, 0.5, { aimX: -2, aimZ: -3 }).ball;
+  const right = block(0, 0.5, { aimX: 2, aimZ: -3 }).ball;
+  assert.ok(left.vx <= 0 && right.vx >= 0);
+  const floor = (aimX, aimZ) => {
+    const { events } = block(0, 0.5, { aimX, aimZ });
+    return events.find((e) => e.type === 'floor');
+  };
+  for (const [x, z] of [[-1.8, -2.5], [1.8, -2.5], [0, -5]]) {
+    const hit = floor(x, z);
+    assert.ok(Math.hypot(hit.x - x, hit.z - z) < 0.6, JSON.stringify({ x, z, hit }));
+  }
+  // Ngắm về sân mình vẫn không tự dội về phía mình
+  assert.ok(floor(0, 4).z < 0);
 });
 
 test('lệch hẳn sang bên hoặc đứng xa lưới thì không chắn được', () => {

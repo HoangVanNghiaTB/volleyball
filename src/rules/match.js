@@ -3,8 +3,13 @@
 
 import { MATCH } from '../config.js';
 
-export function createMatch({ servingTeam = 1, setsToWin = MATCH.setsToWin } = {}) {
+// solo: mỗi đội một người, được chạm liên tiếp
+export function createMatch({
+  servingTeam = 1, setsToWin = MATCH.setsToWin, pointsPerSet = MATCH.pointsPerSet, solo = false,
+} = {}) {
   return {
+    pointsPerSet,
+    solo,
     setsToWin,
     score: { 1: 0, '-1': 0 },
     sets: { 1: 0, '-1': 0 },
@@ -48,12 +53,14 @@ export function onTouch(match, playerId, team, { block = false } = {}) {
       rally.served = true;
       return null;
     }
-    if (team === match.servingTeam) return end(rally, fault(team, 'Đồng đội chạm quả phát'));
+    if (team === match.servingTeam) {
+      return end(rally, fault(team, match.solo ? 'Chạm quả phát hai lần' : 'Đồng đội chạm quả phát'));
+    }
     rally.serving = false;
   }
 
   const sameTeam = team === rally.lastTeam && rally.touches > 0;
-  const repeated = sameTeam && playerId === rally.lastPlayer;
+  const repeated = !match.solo && sameTeam && playerId === rally.lastPlayer;
   rally.touches = sameTeam ? rally.touches + 1 : 1;
   rally.lastTeam = team;
   rally.lastPlayer = playerId;
@@ -103,7 +110,7 @@ export function awardPoint(match, winner) {
     match.server[winner] = 1 - match.server[winner];
   }
 
-  const setWon = score[winner] >= MATCH.pointsPerSet && score[winner] - score[-winner] >= MATCH.winBy;
+  const setWon = score[winner] >= match.pointsPerSet && score[winner] - score[-winner] >= MATCH.winBy;
   if (!setWon) return { setWinner: null, matchWinner: null };
 
   sets[winner] += 1;

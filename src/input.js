@@ -5,8 +5,11 @@ export function createInput(element) {
   const pressed = new Set(); // phím vừa bấm, chưa được logic game đọc
   const pointer = { x: 0, y: 0.25 }; // tọa độ chuẩn hóa -1..1, y hướng lên
 
+  // Ctrl dùng để chạy nhanh nên chặn Ctrl+S, Ctrl+D... của trình duyệt.
+  // Riêng Ctrl+W chỉ chặn được khi toàn màn hình (khóa bàn phím).
+  const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyC', 'KeyV', 'KeyQ', 'KeyT', 'KeyM', 'KeyF', 'KeyG', 'KeyR'];
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'Space') event.preventDefault();
+    if (event.code === 'Space' || (event.ctrlKey && GAME_KEYS.includes(event.code))) event.preventDefault();
     if (!event.repeat) pressed.add(event.code);
     held.add(event.code);
   });
@@ -22,9 +25,12 @@ export function createInput(element) {
     pointer.y = -((event.clientY - box.top) / box.height) * 2 + 1;
   });
   element.addEventListener('pointerdown', (event) => {
-    if (event.button === 0) pressed.add('Mouse0');
-    if (event.button === 2) pressed.add('Mouse2');
+    if (event.button !== 0 && event.button !== 2) return;
+    pressed.add(`Mouse${event.button}`);
+    held.add(`Mouse${event.button}`);
   });
+  window.addEventListener('pointerup', (event) => held.delete(`Mouse${event.button}`));
+  window.addEventListener('pointercancel', () => held.delete('Mouse0'));
   let wheel = 0;
   element.addEventListener('wheel', (event) => {
     event.preventDefault();
@@ -46,11 +52,13 @@ export function createInput(element) {
     },
     // Trả về true đúng một lần cho mỗi lần bấm
     consume: (code) => pressed.delete(code),
+    isHeld,
     // Hướng đi theo màn hình: right = sang phải, forward = lên trên
     axes: () => ({
       right: (isHeld('KeyD') ? 1 : 0) - (isHeld('KeyA') ? 1 : 0),
       forward: (isHeld('KeyW') ? 1 : 0) - (isHeld('KeyS') ? 1 : 0),
     }),
-    sprint: () => isHeld('ShiftLeft', 'ShiftRight'),
+    sprint: () => isHeld('ControlLeft', 'ControlRight'),
+    strafe: () => isHeld('ShiftLeft', 'ShiftRight'),
   };
 }

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import './style.css';
-import { FIXED_STEP, COLORS } from './config.js';
+import { FIXED_STEP, COLORS, SERVE, PLAYER, SET, HIT } from './config.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { loadSettings, saveSettings } from './settings.js';
-import { predictLanding } from './physics/ball.js';
+import { predictLanding, createBall, launchBall, stepBall } from './physics/ball.js';
 import { toss, feed, setUp } from './physics/feeds.js';
 import { reach, blockReach } from './player/contact.js';
-import { createGame, stepGame, TEAMS } from './rules/game.js';
+import { createGame, stepGame, tossPlan, serveStyle, TEAMS } from './rules/game.js';
 import { createBot } from './ai/bot.js';
 import { createDrill, stepDrill } from './training/drills.js';
 import { createScene } from './render/scene.js';
@@ -18,6 +18,9 @@ import { createAim } from './render/aim.js';
 import { createBallView } from './render/ball.js';
 import { createReachRing } from './render/reach.js';
 import { createZone } from './render/zone.js';
+import { createTrail } from './render/trail.js';
+import { createIndicators } from './render/indicators.js';
+import { createEffects } from './render/effects.js';
 import { createMessage } from './ui/message.js';
 import { describeContact } from './ui/feedback.js';
 import { createHud } from './ui/hud.js';
@@ -29,7 +32,9 @@ renderer.shadowMap.enabled = true;
 document.body.prepend(renderer.domElement);
 
 const scene = createScene();
-scene.add(createCourt());
+let court = createCourt();
+let courtMode = '2v2';
+scene.add(court);
 const view = createCamera();
 const input = createInput(renderer.domElement);
 const aim = createAim();
@@ -37,7 +42,10 @@ const characters = TEAMS.map((team) => createCharacter(team === 1 ? COLORS.teamA
 const ballView = createBallView();
 const reachRing = createReachRing();
 const zone = createZone();
-scene.add(...characters.map((c) => c.group), aim.marker, ballView.group, reachRing.mesh, zone.mesh);
+const trail = createTrail();
+const indicators = createIndicators();
+const effects = createEffects();
+scene.add(trail.mesh, indicators.group, effects.group, ...characters.map((c) => c.group), aim.marker, ballView.group, reachRing.mesh, zone.mesh);
 
 const settings = loadSettings();
 const audio = createAudio();
@@ -47,6 +55,15 @@ const hud = createHud(document.body);
 const staminaBar = document.querySelector('#stamina-fill');
 const topBar = document.querySelector('#top');
 const corner = document.querySelector('#corner');
+const chargeBar = document.querySelector('#charge');
+let mouseCharge = null; // số giây đã giữ chuột khi phát bóng
+let spaceDown = false; // đang giữ Space để tích lực nhảy
+let setCharge = null; // số giây đã giữ E
+let airForward = 0; // số giây giữ W khi đang trên không
+let holdArmed = false; // giữ chuột trái thì tự đánh khi bóng vào tầm (một lần)
+let toucher = null; // người vừa chạm bóng
+const dustTimers = [0, 0, 0, 0];
+const wasUp = [false, false, false, false];
 
 let screen = 'main'; // main | training | help | pause | over | null (đang chơi)
 let game;
@@ -74,13 +91,15 @@ const frameOf = (events) => ({
 });
 
 const menu = createMenu(document.querySelector('#menu'), settings, {
-  onSetting() {
+  onSetting(name) {
     saveSettings(settings);
     audio.setMuted(!settings.sound);
+    if (name === 'mode') showMainMenu();
   },
   onAction(action, value) {
     audio.unlock();
-    if (action === 'play') startMatch();
+    if (action === 'fullscreen') toggleFullscreen();
+    else if (action === 'play') startMatch();
     else if (action === 'drill') startDrill(value);
     else if (action === 'resume') open(null);
     else if (action === 'restart') drill ? startDrill(drill.type) : startMatch();
@@ -96,16 +115,53 @@ function open(name) {
   topBar.hidden = !playing;
   corner.hidden = !playing;
   input.clear();
+  mouseCharge = null;
+  spaceDown = false;
+  setCharge = null;
+  holdArmed = false;
+}
+
+// Toàn màn hình + khóa bàn phím, để Ctrl+W không đóng tab (Chrome, Edge)
+function toggleFullscreen() {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  document.documentElement.requestFullscreen?.()
+    .then(() => navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight']))
+    .catch(() => {});
+}
+// Lúc toàn màn hình, Esc bị trình duyệt giữ để thoát: thoát ra thì tạm dừng
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && screen === null) open('pause');
+});
+// Đang giữa trận thì hỏi lại trước khi đóng tab
+window.addEventListener('beforeunload', (event) => {
+  if (screen === null || screen === 'pause') event.preventDefault();
+});
+
+// Dựng lại sân khi đổi chế độ
+function matchCourt() {
+  if (game.mode === courtMode) return;
+  courtMode = game.mode;
+  scene.remove(court);
+  court.traverse((mesh) => mesh.geometry?.dispose());
+  court = createCourt();
+  scene.add(court);
+  indicators.resize();
 }
 
 function reset() {
+  matchCourt();
   characters.forEach((character, id) => {
-    character.group.visible = id < game.players.length;
+    const player = game.players[id];
+    character.group.visible = Boolean(player);
+    if (player) character.setColor(player.team === 1 ? COLORS.teamA : COLORS.teamB);
     character.emote(null);
   });
   record = [];
   lastRecord = [];
   replay = null;
+  trail.clear();
+  effects.clear();
+  toucher = null;
   view.cut();
   ballView.group.visible = false;
   prediction = null;
@@ -115,10 +171,12 @@ function reset() {
 
 function startMatch() {
   drill = null;
-  game = createGame({ setsToWin: settings.setsToWin });
+  game = createGame({ setsToWin: settings.setsToWin, mode: settings.mode });
   // Đồng đội luôn ở mức vừa; độ khó áp dụng cho đối thủ
   bots = game.players.map((player, id) =>
-    id === 0 ? null : createBot(id, player.team === 1 ? 'normal' : settings.level, Math.random, { humanMate: id === 1 }));
+    id === 0 ? null : createBot(id, player.team === 1 ? 'normal' : settings.level, Math.random, {
+      humanMate: player.team === 1,
+    }));
   reset();
   open(null);
 }
@@ -133,7 +191,7 @@ function startDrill(type) {
 // Phía sau menu là sân với đội hình chờ phát
 function showMainMenu() {
   drill = null;
-  game = createGame();
+  game = createGame({ mode: settings.mode });
   reset();
   open('main');
 }
@@ -151,16 +209,76 @@ window.addEventListener('blur', () => {
   if (screen === null) open('pause');
 });
 
+// Người chơi đang tới lượt phát: chuột trái là giữ rồi thả
+const isServing = () =>
+  game.serverId === 0 &&
+  (game.phase === 'serve' || (game.phase === 'rally' && game.serve?.style === 'manual' && !game.serve.hit));
+
 function readCommand() {
   const move = view.toWorld(input.axes());
+  const pressed = input.consume('Mouse0');
+  let action = null;
+  let charge = 0;
+  if (isServing()) {
+    if (pressed) mouseCharge = 0;
+    if (mouseCharge !== null) {
+      mouseCharge += FIXED_STEP;
+      charge = Math.min(1, mouseCharge / SERVE.chargeTime);
+      if (!input.isHeld('Mouse0')) {
+        action = game.phase === 'serve' ? 'toss' : 'hit';
+        mouseCharge = null;
+      }
+    }
+    input.consume('Mouse2');
+    input.consume('KeyE');
+  } else {
+    mouseCharge = null;
+    if (pressed) holdArmed = true;
+    action = pressed ? 'hit' : input.consume('Mouse2') ? 'special' : null;
+  }
+
+  const player = game.players[0];
+  airForward = player.y > 0 && input.axes().forward > 0 ? airForward + FIXED_STEP : 0;
+  let jumpSet = false;
+  if (!isServing()) {
+    // E: giữ để tích lực, nhả thì chuyền
+    if (input.consume('KeyE')) setCharge = 0;
+    if (setCharge !== null) {
+      setCharge += FIXED_STEP;
+      if (!input.isHeld('KeyE')) {
+        action = 'set';
+        charge = Math.max(0, Math.min(1, (setCharge - SET.tapTime) / SET.chargeTime));
+        jumpSet = airForward < HIT.dumpHold;
+        setCharge = null;
+      }
+    }
+    // Giữ chuột trái chờ sẵn: bóng vào tầm thì đánh
+    if (!action && holdArmed && input.isHeld('Mouse0') && !player.action && player.cooldown === 0 &&
+        game.ball.active && !game.ball.grounded &&
+        reach(player, game.ball, player.y > 0 ? 'spike' : 'receive') !== null) {
+      action = 'hit';
+    }
+  }
+
+  // Space: giữ để tích lực, nhả thì nhảy
+  if (input.consume('Space')) spaceDown = true;
+  const jumpHold = spaceDown;
+  const jump = spaceDown && !input.isHeld('Space');
+  if (jump) spaceDown = false;
+
+  const strafe = input.strafe();
   return {
     moveX: move.x,
     moveZ: move.z,
     sprint: input.sprint(),
-    jump: input.consume('Space'),
-    action: input.consume('Mouse0') ? 'hit'
-      : input.consume('Mouse2') ? 'special'
-      : input.consume('KeyE') ? 'set' : null,
+    strafe,
+    faceMove: !strafe,
+    jump,
+    jumpHold,
+    action,
+    charge,
+    jumpSet,
+    variants: true,
     aimX: aim.point.x,
     aimZ: aim.point.z,
   };
@@ -173,6 +291,13 @@ function playBallSound(event) {
 
 // Phần hình của một sự kiện, dùng cả khi chơi lẫn khi xem lại
 function show(event) {
+  if (event.type === 'swing' || (event.type === 'contact' && event.hit)) trail.setTeam(game.players[event.id].team);
+  if (event.type === 'swing' || (event.type === 'contact' && event.hit)) {
+    toucher = event.id;
+    trail.clear(); // vệt mới bắt đầu từ chỗ đánh, không gập góc với đường cũ
+    effects.hit(event.at, event.type === 'swing' || event.action === 'spike' || event.action === 'block');
+    if (event.id === 0) holdArmed = false;
+  }
   if (event.type === 'swing') {
     characters[event.id].contact('spike', event.at);
     audio.play('spike');
@@ -192,7 +317,7 @@ function handle(events) {
     if (event.type === 'launch') {
       prediction = predictLanding(game.ball);
     } else if (event.type === 'contact') {
-      if (event.id === 0) message.show(describeContact(event));
+      if (event.id === 0) message.show(describeContact(event), event.serve ? 1800 : undefined);
     } else if (event.type === 'point') {
       const who = event.winner === 1 ? 'Điểm cho bạn' : 'Điểm cho đối thủ';
       const set = event.setWinner ? ' · Hết set' : '';
@@ -203,6 +328,7 @@ function handle(events) {
     } else if (event.type === 'serve') {
       prediction = null;
       previous = snapshot(); // đội hình xếp lại tức thì, không trượt
+      toucher = null;
       lastRecord = record;
       record = [];
     } else if (event.type === 'attempt') {
@@ -234,12 +360,13 @@ function handleKeys() {
   if (input.consume('Escape')) {
     if (screen === null) return open('pause');
     if (screen === 'pause') return open(null);
-    if (screen === 'training' || screen === 'help') return open('main');
+    if (screen === 'training' || screen === 'help' || screen === 'display') return open('main');
   }
   if (screen !== null) return;
   if (input.consume('KeyC')) message.show(`Camera: ${view.next()}`);
   if (wheel) view.zoomBy(wheel);
-  if (input.consume('KeyV')) toggleReplay();
+  if (input.consume('KeyV')) message.show(`Zoom: ${view.cycleZoom()}`);
+  if (input.consume('KeyQ')) toggleReplay();
   if (replay) return;
   if (input.consume('KeyT')) characters[0].emote('wave');
 
@@ -267,14 +394,20 @@ function toggleReplay() {
   if (start < 0) return message.show('Chưa có pha bóng để xem lại');
   // Bỏ đoạn đứng chờ, bắt đầu ngay trước cú đánh đầu tiên
   replay = { frames: frames.slice(Math.max(0, start - 45)), index: 0 };
+  trail.clear();
+  effects.clear();
+  toucher = null;
   view.cut();
-  message.show('Xem lại · bấm V để thoát', 1500);
+  message.show('Xem lại · bấm Q để thoát', 1500);
 }
 
 function endReplay() {
   replay = null;
   previous = snapshot();
   accumulator = 0;
+  trail.clear();
+  effects.clear();
+  toucher = null;
   view.cut();
   input.clear();
 }
@@ -318,6 +451,40 @@ function step() {
 let accumulator = 0;
 let lastTime;
 const ballPosition = new THREE.Vector3();
+const previewBall = createBall();
+
+// Đường chấm đỏ: đường bóng sẽ được tung lên (trước khi tung) hoặc đang bay (đã tung)
+function tossPath() {
+  if (game.phase === 'serve') {
+    const charge = mouseCharge !== null ? Math.min(1, mouseCharge / SERVE.chargeTime) : 0;
+    const toss = tossPlan(game.players[0], { charge, aimX: aim.point.x, aimZ: aim.point.z });
+    launchBall(previewBall, toss.from, toss.velocity);
+  } else {
+    Object.assign(previewBall, game.ball);
+  }
+  const points = [];
+  for (let i = 0; i < 200 && !previewBall.grounded; i++) {
+    stepBall(previewBall, FIXED_STEP);
+    if (i % 4 === 0) points.push({ x: previewBall.x, y: previewBall.y, z: previewBall.z });
+  }
+  return points;
+}
+
+// Bụi dưới chân khi chạy nhanh, lao người, tiếp đất
+function kickDust(players, dt) {
+  players.forEach((player, id) => {
+    const up = player.y > 0;
+    const position = characters[id].group.position;
+    if (wasUp[id] && !up) effects.dust(position, 1.4);
+    wasUp[id] = up;
+    const sliding = player.dive && player.dive.time < 0.42;
+    dustTimers[id] -= dt;
+    if (!up && (player.sprinting || sliding) && dustTimers[id] <= 0) {
+      effects.dust(position);
+      dustTimers[id] = sliding ? 0.08 : 0.16;
+    }
+  });
+}
 const { lerp } = THREE.MathUtils;
 
 renderer.setAnimationLoop((time) => {
@@ -347,7 +514,10 @@ renderer.setAnimationLoop((time) => {
   const { ball } = shown;
   const showBall = !game.practice || shown.phase === 'serve' || ball.active || ball.grounded;
   ballView.group.visible &&= showBall;
-  if (showBall) ballView.update(ball, blend(from.ball, ball, ballPosition), replay ? null : prediction, animationTime);
+  if (showBall) {
+    const landing = replay || !settings.landing ? null : prediction;
+    ballView.update(ball, blend(from.ball, ball, ballPosition), landing, animationTime);
+  }
   const flying = showBall && ball.active ? ballPosition : null;
 
   shown.players.forEach((player, id) => {
@@ -357,11 +527,22 @@ renderer.setAnimationLoop((time) => {
     let serve = null;
     if (id === shown.serverId) {
       if (shown.phase === 'serve') serve = 'hold';
-      else if (shown.phase === 'rally' && shown.serve && !shown.serve.hit && shown.serve.style === 'overhand') serve = 'toss';
+      else if (shown.phase === 'rally' && shown.serve && !shown.serve.hit && shown.serve.style !== 'jump') {
+        serve = ball.vy > 0 && ball.y < 2.9 ? 'tossUp' : 'toss';
+      }
     }
     animate(player, animationTime, { serve, ball: flying });
   });
   zone.update(drill?.zone);
+  trail.update(flying && !ball.grounded ? ballPosition : null, animationTime, view.camera);
+
+  // Thanh lực khi đang giữ chuột (phát bóng) hoặc Space (nhảy)
+  const jumpPower = game.players[0].charge / PLAYER.jumpChargeTime;
+  const power = mouseCharge !== null ? Math.min(1, mouseCharge / SERVE.chargeTime)
+    : setCharge !== null && setCharge > SET.tapTime ? Math.min(1, (setCharge - SET.tapTime) / SET.chargeTime)
+    : jumpPower;
+  chargeBar.hidden = screen !== null || replay !== null || power <= 0;
+  chargeBar.firstElementChild.style.width = `${power * 100}%`;
 
   // Vòng dưới chân người chơi sáng lên khi bóng đang trong tầm đánh
   const player = shown.players[0];
@@ -370,16 +551,28 @@ renderer.setAnimationLoop((time) => {
     !replay && ball.active && !ball.grounded &&
     (types.some((type) => reach(player, ball, type) !== null) || blockReach(player, ball) !== null);
   reachRing.update(characters[0].group.position, inReach);
+  indicators.reach(inReach && settings.reach && flying ? ballPosition : null, view.camera);
+  indicators.lastTouch(settings.lastTouch && toucher !== null ? characters[toucher]?.group.position : null);
+  const serving = !replay && (screen === null || screen === 'pause') && isServing();
+  indicators.serveZone(serving);
+  indicators.trajectory(serving && settings.path ? tossPath() : null);
+  kickDust(shown.players, animationTime);
+  effects.update(animationTime, view.camera, flying && ball.spin ? ballPosition : null);
 
   view.update(characters[0].group.position, frame, {
     ball: flying,
     landing: replay ? null : prediction,
-    serving: !replay && game.phase === 'serve' && game.serverId === 0,
+    serving: !replay && isServing(),
     replay: replay !== null,
   });
   aim.update(input.pointer, view.camera);
   staminaBar.style.width = `${player.stamina * 100}%`;
-  hud.update(game, drill, settings.hints);
+  // Đang phát: cho hud biết kiểu sẽ ra với các phím đang giữ
+  const keys = view.toWorld(input.axes());
+  const style = serving && game.phase === 'rally'
+    ? serveStyle(game.players[0].y > 0, keys.x, -keys.z)
+    : null;
+  hud.update(game, drill, settings.hints, style);
   renderer.render(scene, view.camera);
 });
 

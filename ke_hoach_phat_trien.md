@@ -10,7 +10,7 @@ Dựa trên [tài liệu thiết kế](just_volleyball_gameplay_va_do_hoa_toi_gi
 | Người làm | Một người, mới làm game |
 | Chế độ bản đầu | 2v2 offline: 1 người chơi + 3 bot |
 | Làm sau | Online, 3v3, 6v6, tay cầm, tùy chỉnh nhân vật |
-| Bỏ | 1v1 |
+| 1v1 | Ban đầu bỏ, sau đó làm lại: sân 9 × 4,5 m, một người chạm 3 lần, set 11 điểm, quả đưa lên bổng hơn |
 
 ### Công nghệ
 

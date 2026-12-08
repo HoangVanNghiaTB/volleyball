@@ -3,7 +3,7 @@
 //   - Chân đang trụ đứng yên trên sàn (bước theo quãng đường đi được), không trượt.
 //   - Tay tới đúng chỗ bóng ở đúng bước logic cho bóng bay đi.
 import * as THREE from 'three';
-import { COLORS, DIVE } from '../config.js';
+import { COLORS, DIVE, PLAYER } from '../config.js';
 
 const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
 
@@ -37,6 +37,7 @@ const POSES = {
   // Lấy đà: chạy tới với bóng cao, hai tay đưa ra sau
   approach: pose(0.36, [-0.34, 1.05, -0.42], [0.34, 1.05, -0.42], 0.12, 0.13),
   hold: pose(0.1, [-0.12, 1.05, 0.4], [0.12, 1.05, 0.4]),
+  tossUp: pose(-0.1, [-0.34, 1.3, -0.2], [0.14, 2.05, 0.38], 0.02, 0.18), // vừa tung bóng
   takeoff: pose(-0.05, [-0.3, 1.9, 0.15], [0.3, 1.9, 0.15]),
   // Giai đoạn của cú đập: kéo tay ra sau, tay kia chỉ bóng → chạm → vung theo đà
   windup: pose(-0.28, [-0.4, 1.8, -0.4], [0.2, 2.05, 0.4]),
@@ -169,7 +170,7 @@ export function createCharacter(teamColor) {
       if (action.done) return AFTER[action.type];
       return action.type === 'spike' ? 'windup' : action.type;
     }
-    if (serve) return serve === 'toss' ? 'windup' : 'hold';
+    if (serve) return { toss: 'windup', tossUp: 'tossUp' }[serve] ?? 'hold';
     if (state === 'airborne') {
       // Bóng cao ngay trước mặt thì tự kéo tay lấy đà
       const near = ball && ball.y > 1.7 && Math.hypot(ball.x - group.position.x, ball.z - group.position.z) < 2.2;
@@ -271,7 +272,8 @@ export function createCharacter(teamColor) {
     const inertiaRoll = grounded ? clamp(-accel.x * 0.008 - velocity.x * 0.025, -0.2, 0.2) : 0;
     lean += (target.lean + inertiaLean - lean) * k;
     roll += (inertiaRoll - roll) * smooth(10, dt);
-    crouch += (target.crouch + landing * 0.14 - crouch) * k;
+    const charging = Math.min(1, player.charge / PLAYER.jumpChargeTime); // giữ Space thì khuỵu dần
+    crouch += (target.crouch + landing * 0.14 + charging * 0.18 - crouch) * k;
     stance += (target.stance - stance) * k;
     upper.rotation.set(lean, 0, roll);
     head.rotation.y = clamp(turn * 0.05, -0.35, 0.35);
@@ -337,6 +339,7 @@ export function createCharacter(teamColor) {
   return {
     group,
     animate,
+    setColor: (color) => shirt.color.setHex(color),
     // Gọi đúng bước logic bóng được đánh; at = chỗ bóng lúc đó
     contact(type, at) {
       touch = { type, time: 0, at: new THREE.Vector3(at.x, at.y, at.z) };

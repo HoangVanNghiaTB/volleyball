@@ -5,11 +5,17 @@ const REASONS = {
   timing: 'bấm hơi sớm',
   moving: 'đang chạy',
   power: 'bóng tới quá mạnh',
+  stamina: 'hết thể lực',
 };
+const STYLES = { power: 'Đập mạnh', curve: 'Đập xoáy', chip: 'Bỏ nhỏ', dash: 'Đập lấy đà' };
 
-export function describeContact({ action, hit, quality, reason }) {
+export function describeContact({ action, hit, quality, reason, style, serve }) {
+  if (serve) return style;
   if (!hit) return `${NAMES[action]} hụt`;
-  if (action === 'block') return quality >= 0.75 ? 'Chắn đẹp' : 'Chắn chạm tay';
+  if (action === 'block') {
+    if (style === 'fingertip') return 'Bóng sượt đầu ngón tay, bật ra sau';
+    return quality >= 0.75 ? 'Chắn đẹp' : 'Chắn hơi lệch tay';
+  }
   const grade = quality >= 0.75 ? 'đẹp' : quality >= 0.45 ? 'tạm' : 'lỗi';
-  return `${NAMES[action]} ${grade}${reason ? ` (${REASONS[reason]})` : ''}`;
+  return `${STYLES[style] ?? NAMES[action]} ${grade}${reason ? ` (${REASONS[reason]})` : ''}`;
 }

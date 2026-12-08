@@ -6,7 +6,7 @@
 //   { type: 'antenna' }                 chạm ăng-ten (lỗi)
 //   { type: 'cross', legal }            tâm bóng qua mặt phẳng lưới
 
-import { COURT, NET, BALL, FIXED_STEP } from '../config.js';
+import { COURT, NET, BALL, SERVE, FIXED_STEP } from '../config.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -18,6 +18,8 @@ export function createBall() {
     grounded: false, // đã chạm sân lần nào chưa
     touchingNet: false,
     touchingAntenna: false,
+    spin: null, // { ax, ay, float } của quả phát xoáy; không sửa tại chỗ
+    age: 0,
   };
 }
 
@@ -36,6 +38,18 @@ export function velocityToReach(from, target, apex) {
   const vy = Math.sqrt(2 * BALL.gravity * (top - from.y));
   const time = vy / BALL.gravity + Math.sqrt((2 * (top - BALL.radius)) / BALL.gravity);
   return { x: (target.x - from.x) / time, y: vy, z: (target.z - from.z) / time };
+}
+
+// Phóng bóng có xoáy { ax, ay, float }: bù trước để cong giữa đường mà vẫn rơi gần chỗ ngắm
+export function launchSpun(ball, from, velocity, { ax = 0, ay = 0, float = 0 } = {}) {
+  const g = BALL.gravity;
+  const time = (velocity.y + Math.sqrt(velocity.y ** 2 + 2 * g * Math.max(0, from.y - BALL.radius))) / g;
+  launchBall(ball, from, {
+    x: velocity.x - (ax * time) / 2,
+    y: velocity.y - (ay * time) / 2,
+    z: velocity.z,
+  });
+  if (ax || ay || float) ball.spin = { ax, ay, float };
 }
 
 // Độ cao của bóng khi đi qua mặt phẳng lưới (chưa kể va chạm)
@@ -86,6 +100,7 @@ function collideNet(ball, events) {
     BALL.radius, BALL.netRestitution, BALL.netFriction,
   );
   if (touchingNet && !ball.touchingNet) events.push({ type: 'net' });
+  if (touchingNet) ball.spin = null;
   ball.touchingNet = touchingNet;
 
   let touchingAntenna = false;
@@ -113,6 +128,7 @@ function collideNet(ball, events) {
 function collideFloor(ball, events) {
   if (ball.y > BALL.radius || ball.vy > 0) return;
   ball.y = BALL.radius;
+  ball.spin = null;
 
   if (!ball.grounded) {
     ball.grounded = true;
@@ -174,6 +190,14 @@ export function stepBall(ball, dt) {
     } else {
       ball.y += ball.vy * h - 0.5 * BALL.gravity * h * h;
       ball.vy -= BALL.gravity * h;
+      if (ball.spin) {
+        // Bóng lắc rõ dần về cuối đường bay
+        // cos để bóng lắc quanh đường bay chứ không trôi hẳn về một bên
+        const wobble = ball.spin.float * Math.min(1, ball.age / 0.8) * Math.cos(ball.age * SERVE.floatRate);
+        ball.vx += (ball.spin.ax + wobble) * h;
+        ball.vy += ball.spin.ay * h;
+        ball.age += h;
+      }
     }
 
     collideNet(ball, events);

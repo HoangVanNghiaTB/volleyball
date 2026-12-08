@@ -1,4 +1,4 @@
-# Bóng chuyền 2v2
+# Bóng chuyền 3D: 2 đấu 2 và 1 đấu 1
 
 Game bóng chuyền 3D tối giản chạy trên trình duyệt: bạn và một bot đồng đội đấu hai bot.
 

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { COURT, CAMERA } from '../config.js';
 
-export const VIEW_NAMES = ['Theo người', 'Góc rộng', 'Nhìn ngang'];
+export const VIEW_NAMES = ['Bám bóng', 'Cố định', 'Truyền hình', 'Theo nhân vật'];
 
 const { clamp, degToRad, radToDeg, lerp } = THREE.MathUtils;
 
@@ -19,19 +19,20 @@ export function createCamera() {
   const projected = new THREE.Vector3();
   let index = 0;
   let baseTan = 0.5;
+  let wide = true; // góc rộng sau lưng, hay góc hẹp (truyền hình, theo nhân vật, xem lại)
   let zoom = 1; // người chơi chỉnh bằng con lăn
   let widen = 1; // tự mở thêm khi bóng sắp ra khỏi hình
   let snap = true;
 
   // Điểm nhìn = α·người + β·bóng + γ·sân
-  function aimPoint(player, ball, landing, serving, out) {
-    const court = serving ? { x: 0, y: 0.5, z: -3 } : { x: 0, y: 0.8, z: -0.5 };
+  function aimPoint(player, ball, landing, out) {
+    const court = { x: 0, y: 0.5, z: -0.5 };
     let alpha = 0.4;
     let beta = 0;
     let bx = 0;
     let by = 0;
     let bz = 0;
-    if (ball && !serving) {
+    if (ball) {
       // Bóng càng xa người thì càng được ưu tiên
       const far = clamp((Math.hypot(ball.x - player.x, ball.z - player.z) - 2) / 6, 0, 1);
       alpha = lerp(0.5, 0.25, far);
@@ -57,19 +58,35 @@ export function createCamera() {
       wantedTarget.set(focus.x * 0.6, clamp(focus.y * 0.6, 0.8, 3), focus.z * 0.6);
       return;
     }
-    if (index === 2) {
-      wantedPosition.set(COURT.length + 3, 6, 0);
-      wantedTarget.set(0, 1, 0);
-      return;
-    }
+    // Sân ngắn hơn thì camera tiến lại gần tương ứng
+    const shorter = (12 - COURT.length) / 2;
+    // Điểm trên sàn mà camera nhìn vào khi chúi đúng góc chuẩn
+    const lookAt = (z) => z - CAMERA.height / Math.tan(degToRad(CAMERA.servePitch));
     if (index === 1) {
-      wantedPosition.set(player.x * 0.15, 8.5, COURT.length / 2 + 9.5);
-      wantedTarget.set(player.x * 0.15, 0.3, -0.5);
+      const z = 11.6 - shorter;
+      wantedPosition.set(0, CAMERA.height, z);
+      wantedTarget.set(0, 0, lookAt(z));
       return;
     }
-    const z = clamp(player.z + CAMERA.distance, CAMERA.minZ, CAMERA.maxZ);
-    wantedPosition.set(player.x * 0.6, CAMERA.height, z);
-    aimPoint(player, ball, landing, serving, wantedTarget);
+    if (index === 2) {
+      wantedPosition.set(COURT.length + 4, 8, 0);
+      wantedTarget.set(0, 0.8, 0);
+      return;
+    }
+    if (index === 3) {
+      wantedPosition.set(player.x, 3.4, player.z + 5);
+      wantedTarget.set(player.x * 0.7, 1.5, player.z - 4);
+      return;
+    }
+    const z = clamp(player.z + CAMERA.distance, CAMERA.minZ - shorter, CAMERA.maxZ - shorter);
+    if (serving) {
+      // Lúc phát: đứng yên sau lưng, thấy trọn sân
+      wantedPosition.set(player.x * 0.25, CAMERA.height, z);
+      wantedTarget.set(player.x * 0.25, 0, lookAt(z));
+      return;
+    }
+    wantedPosition.set(player.x * 0.5, CAMERA.height, z);
+    aimPoint(player, ball, landing, wantedTarget);
 
     // Lia ngang ít thôi, góc chúi giữ trong khoảng cho phép
     wantedTarget.x = wantedPosition.x + (wantedTarget.x - wantedPosition.x) * 0.5;
@@ -100,6 +117,8 @@ export function createCamera() {
   // player: vị trí nhân vật; ball: vị trí bóng đang bay hoặc null
   function update(player, dt, { ball = null, landing = null, serving = false, replay = false } = {}) {
     compose(player, { ball, landing, serving, replay });
+    wide = !replay && index <= 1;
+    updateBase();
     if (snap) {
       position.copy(wantedPosition);
       target.copy(wantedTarget);
@@ -118,17 +137,30 @@ export function createCamera() {
     camera.updateMatrixWorld();
   }
 
+  // Cửa sổ hẹp thì mở thêm góc dọc để không cắt mất hai bên sân
+  function updateBase() {
+    const fov = wide ? CAMERA.fov : CAMERA.otherFov;
+    baseTan = Math.min(1.3, Math.tan(degToRad(fov / 2)) * Math.max(1, 1.6 / camera.aspect));
+  }
+
   function resize(width, height) {
     camera.aspect = width / height;
-    // Giữ góc nhìn ngang; màn hình rất rộng thì không thu hẹp theo chiều dọc thêm nữa
-    baseTan = Math.tan(degToRad(CAMERA.horizontalFov / 2)) / Math.min(camera.aspect, 1.9);
-    baseTan = Math.min(baseTan, 0.9);
+    updateBase();
     setScale(zoom * widen);
   }
 
   // delta dương (lăn xuống) = nhìn xa ra
   function zoomBy(delta) {
     zoom = clamp(zoom * (delta > 0 ? 1.08 : 1 / 1.08), 0.75, 1.35);
+  }
+
+  // Phím V: lần lượt vừa → gần → xa
+  const LEVELS = [1, 0.8, 1.25];
+  let level = 0;
+  function cycleZoom() {
+    level = (level + 1) % LEVELS.length;
+    zoom = LEVELS[level];
+    return ['Vừa', 'Gần', 'Xa'][level];
   }
 
   // Trả về tên góc nhìn mới
@@ -144,5 +176,5 @@ export function createCamera() {
     return { x: -forward, z: -right };
   }
 
-  return { camera, resize, next, update, toWorld, zoomBy, cut: () => (snap = true) };
+  return { camera, resize, next, update, toWorld, zoomBy, cycleZoom, cut: () => (snap = true) };
 }

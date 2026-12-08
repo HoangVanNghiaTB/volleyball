@@ -30,7 +30,9 @@ export function createMenu(root, settings, { onAction, onSetting }) {
     button.blur(); // tránh phím Space bấm lại nút
     const { setting, value, action } = button.dataset;
     if (setting) {
-      settings[setting] = setting === 'level' ? value : value === 'true' ? true : value === 'false' ? false : Number(value);
+      // "true"/"false" và số đổi về đúng kiểu; còn lại giữ nguyên chữ
+      settings[setting] = value === 'true' ? true : value === 'false' ? false
+        : Number.isNaN(Number(value)) ? value : Number(value);
       refresh();
       onSetting(setting);
     } else {

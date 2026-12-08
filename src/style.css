@@ -49,3 +49,19 @@ button.selected { background: #f2c14e; color: #23292e; font-weight: 600; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 table { border-collapse: collapse; text-align: left; font-size: 14px; }
 th { padding: 3px 14px 3px 0; white-space: nowrap; color: #f2c14e; }
+
+/* Thanh lực phát bóng và nhảy */
+#charge {
+  position: fixed;
+  left: 50%;
+  bottom: 18%;
+  width: 180px;
+  height: 10px;
+  transform: translateX(-50%);
+  background: rgba(20, 28, 34, 0.55);
+  border-radius: 5px;
+  overflow: hidden;
+  pointer-events: none;
+}
+#charge[hidden] { display: none; }
+#charge div { height: 100%; background: #f2c14e; }
