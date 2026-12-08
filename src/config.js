@@ -75,9 +75,6 @@ export const CAMERA = {
   servePitch: 23, // góc chúi xuống (độ)
   minPitch: 18, // giảm khi bóng bay cao
   maxPitch: 29,
-  jumpHeight: 8.4, // độ cao camera khi mình nhảy hết tầm, để nhìn trọn sân bên kia
-  jumpDistance: 4.2, // phía sau nhân vật lúc đó
-  jumpFull: 0.8, // nhảy cao chừng này (m) là camera lên hết
   napeHeight: 3.4, // lúc phát bóng: camera bám sau gáy, cao chừng này so với sàn
   napeDistance: 3.8,
   napeRise: 1.2, // mình nhảy 1 m thì camera lên thêm chừng này

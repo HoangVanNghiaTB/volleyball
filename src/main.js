@@ -677,7 +677,7 @@ renderer.setAnimationLoop((time) => {
     serving: !replay && isServing(),
     replay: replay !== null,
   });
-  // Trên không camera bay lên: giữ nguyên điểm ngắm trên sân cho tới khi chuột nhúc nhích
+  // Đang trên không: giữ nguyên điểm ngắm trên sân cho tới khi chuột nhúc nhích
   aim.update(input.pointer, view.camera, player.y > 0);
   staminaBar.style.width = `${player.stamina * 100}%`;
   // Đang phát: cho hud biết kiểu sẽ ra với các phím đang giữ
