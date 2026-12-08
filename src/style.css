@@ -1,0 +1,51 @@
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font: 15px system-ui, sans-serif; color: #fff; user-select: none; }
+canvas { display: block; }
+[hidden] { display: none !important; }
+
+#top {
+  position: fixed; top: 10px; left: 0; right: 0; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; pointer-events: none; text-align: center;
+}
+#board, .panel { max-width: 92vw; padding: 6px 14px; border-radius: 6px; background: rgba(35, 41, 46, 0.75); }
+#board { display: flex; gap: 16px; align-items: center; }
+.panel:empty { display: none; }
+.small { font-size: 13px; }
+#board b { display: inline-block; min-width: 1.6em; border-radius: 4px; text-align: center; font-size: 20px; }
+#board .a { background: #e07a3f; }
+#board .b { background: #3d6fb6; }
+#board i { font-style: normal; color: #f2c14e; }
+#message { font-weight: 600; font-size: 18px; }
+
+#corner {
+  position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; pointer-events: none;
+  border-radius: 6px; background: rgba(35, 41, 46, 0.75); font-size: 13px;
+}
+#stamina { width: 220px; margin-top: 5px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); }
+#stamina-fill { height: 100%; width: 100%; border-radius: 2px; background: #f2c14e; }
+
+#menu {
+  position: fixed; inset: 0; display: flex; overflow: auto;
+  background: rgba(35, 41, 46, 0.35);
+}
+.card {
+  display: flex; flex-direction: column; gap: 10px; width: min(340px, 86vw); margin: auto;
+  padding: 22px 24px; border-radius: 12px; background: rgba(35, 41, 46, 0.94); text-align: center;
+}
+.wide { width: min(560px, 86vw); }
+h1, h2, p { margin: 0; }
+h1 { font-size: 26px; }
+button {
+  padding: 8px 12px; border: 0; border-radius: 6px; cursor: pointer;
+  background: #4a5257; color: #fff; font: inherit;
+}
+button:hover { background: #5d676d; }
+button.primary { background: #e07a3f; font-weight: 600; font-size: 17px; }
+button.primary:hover { background: #ee8c52; }
+button.selected { background: #f2c14e; color: #23292e; font-weight: 600; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row div { display: flex; gap: 4px; }
+.row button { padding: 5px 10px; font-size: 14px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+table { border-collapse: collapse; text-align: left; font-size: 14px; }
+th { padding: 3px 14px 3px 0; white-space: nowrap; color: #f2c14e; }

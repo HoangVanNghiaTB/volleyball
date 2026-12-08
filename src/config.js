@@ -1,0 +1,185 @@
+// Mọi thông số chỉnh được. Đơn vị: mét.
+// Trục tọa độ: x = chiều rộng sân, y = độ cao, z = chiều dài sân.
+// Lưới nằm ở z = 0; đội của người chơi ở phía z dương.
+
+export const COURTS = {
+  '2v2': {
+    length: 12,
+    width: 6,
+    attackLine: 2, // tính từ vạch giữa
+    netHeight: 2.24,
+    freeZone: 3,
+  },
+  '6v6': {
+    length: 18,
+    width: 9,
+    attackLine: 3,
+    netHeight: 2.43,
+    freeZone: 3,
+  },
+};
+
+export const COURT = COURTS['2v2'];
+
+export const NET = {
+  depth: 1, // chiều cao của tấm lưới
+  postOffset: 0.5, // cột cách biên dọc
+  antennaAbove: 0.8, // ăng-ten nhô trên mép lưới
+};
+
+export const LINE_WIDTH = 0.05;
+
+// Vạch đứt trang trí, cách biên dọc
+export const SIDE_DASH_OFFSET = 1.25;
+
+export const COLORS = {
+  background: 0xcfdde3,
+  court: 0x6f9e7a,
+  freeZone: 0x4f7360,
+  line: 0xf4f1e6,
+  net: 0x2f3437,
+  post: 0x4a5257,
+  antenna: 0xd1483f,
+  teamA: 0xe07a3f,
+  teamB: 0x3d6fb6,
+  skin: 0xe8c3a0,
+  shorts: 0x2f3a45,
+  aim: 0xf2c14e,
+};
+
+// Bước thời gian cố định của logic game
+export const FIXED_STEP = 1 / 60;
+
+export const PLAYER = {
+  radius: 0.3, // khoảng cách tối thiểu tới lưới và mép khu vực
+  runSpeed: 4, // m/s
+  sprintSpeed: 6,
+  acceleration: 28, // m/s², càng lớn càng ít trượt
+  deceleration: 32,
+  airAcceleration: 4, // trên không khó đổi hướng
+  jumpSpeed: 4.7,
+  jumpCarry: 0.45, // phần đà ngang còn lại khi bật nhảy
+  gravity: 12, // mạnh hơn thật để cú nhảy gọn
+  landingTime: 0.12, // giây bị chậm sau khi tiếp đất
+  landingSpeedScale: 0.4,
+  sprintTime: 2, // số giây chạy nhanh khi đầy sức
+  sprintRecoverTime: 3, // số giây hồi đầy
+  sprintMinToStart: 0.2, // phần sức tối thiểu để bắt đầu chạy nhanh
+};
+
+export const BALL = {
+  radius: 0.105,
+  gravity: 9.81,
+  floorRestitution: 0.65, // phần tốc độ còn lại sau khi nảy
+  floorFriction: 0.8,
+  netRestitution: 0.2, // lưới mềm, nảy ít
+  netFriction: 0.75,
+  restSpeed: 0.6, // nảy chậm hơn mức này thì chuyển sang lăn
+  rollDeceleration: 1.5,
+  lineTolerance: 0.05, // vết chạm của bóng chờm lên vạch vẫn tính trong sân
+};
+
+export const HIT = {
+  sweetSpot: 0.25, // bóng gần điểm đẹp hơn mức này thì chạm ngay
+  idealDelay: 0.22, // bấm sớm hơn lúc chạm quá số giây này thì giảm chất lượng
+  bufferTime: 0.15, // nhớ lệnh bấm lúc đang hồi phục
+  missRecovery: 0.35,
+  followThrough: 0.25, // giữ tư thế sau khi chạm
+  actionSpeedScale: 0.6, // đang đỡ/chuyền thì chạy chậm lại
+  spikeMinSpeed: 8, // m/s theo phương ngang, cú đập kém nhất
+  spikeLobSpeed: 4.5, // ngắm ngắn hoặc đứng xa thì được đánh vòng chậm tới mức này
+  spikeMaxSpeed: 17,
+};
+
+// zone: forward = trước người, height = độ cao đẹp nhất (tính từ chân),
+//       overNet = được với qua mặt phẳng lưới bao xa
+// window: số giây động tác còn hiệu lực; Error: bán kính lệch điểm ngắm (m)
+export const ACTIONS = {
+  receive: {
+    zone: { forward: 0.45, radius: 0.9, height: 0.9, minY: 0.1, maxY: 1.5, overNet: 0 },
+    window: 0.45, recovery: 0.3, baseError: 0.15, qualityError: 2.2,
+  },
+  set: {
+    zone: { forward: 0.25, radius: 0.8, height: 2, minY: 1.45, maxY: 2.55, overNet: 0 },
+    window: 0.45, recovery: 0.3, baseError: 0.1, qualityError: 1.4,
+  },
+  spike: {
+    zone: { forward: 0.35, radius: 0.85, height: 2.25, minY: 1.6, maxY: 2.85, overNet: 0.15 },
+    window: 0.3, recovery: 0.25, baseError: 0.15, qualityError: 1.8,
+  },
+  // Chắn không dùng zone chung, xem BLOCK. window đủ dài để hết cú nhảy
+  block: { window: 1, recovery: 0.2 },
+  dive: {
+    zone: { forward: 0.7, radius: 0.95, height: 0.5, minY: 0.05, maxY: 1.3, overNet: 0 },
+    window: 0.42, recovery: 0.2, baseError: 0.5, qualityError: 1.8,
+  },
+  tip: {
+    zone: { forward: 0.35, radius: 0.85, height: 2.2, minY: 1.6, maxY: 2.85, overNet: 0.15 },
+    window: 0.35, recovery: 0.25, baseError: 0.1, qualityError: 1,
+  },
+};
+
+export const MATCH = {
+  pointsPerSet: 15,
+  winBy: 2,
+  setsToWin: 1, // đặt 2 để chơi 3 set
+  pointPause: 2.2, // giây nghỉ sau mỗi điểm
+  setPause: 4,
+};
+
+export const SERVE = {
+  standBehind: 0.8, // vị trí đứng sau vạch cuối sân
+  tossTime: 0.45, // phát cao tay: từ lúc tung tới lúc đánh
+  contactHeight: 2.3,
+  apex: 3.6,
+  error: 0.4, // bán kính lệch điểm ngắm (m)
+  tossApex: 4.3, // nhảy phát: độ cao tung
+  tossForward: 1.1,
+};
+
+export const BOT = {
+  setterDepth: 1.6, // khoảng cách tới lưới của điểm đỡ lên
+  attackDepth: 1.1, // điểm chuyền cho đập
+  defenseDepth: 3.6,
+  spikeHeight: 3, // độ cao muốn đập
+  maxAttackDepth: 3.5, // chuyền xa lưới hơn thì không nhảy đập
+  blockRange: 2.2, // đối phương đập cách lưới trong tầm này thì lên chắn
+  blockDepth: 0.55,
+  yieldRadius: 1.8, // bóng rơi gần người chơi hơn mức này thì bot đồng đội nhường
+  serveWait: 1.2,
+};
+
+// reactionTime: giây phản ứng chậm; positionError: đứng đỡ lệch (m); aimError: ngắm lệch (m)
+export const BOT_LEVELS = {
+  easy: {
+    name: 'Dễ', reactionTime: 0.45, positionError: 1.25, aimError: 0.9, missChance: 0.15,
+    attackChance: 0.3, tipChance: 0.2, jumpServeChance: 0, blockChance: 0.15, diveChance: 0.2,
+  },
+  normal: {
+    name: 'Vừa', reactionTime: 0.3, positionError: 0.9, aimError: 0.5, missChance: 0.07,
+    attackChance: 0.75, tipChance: 0.2, jumpServeChance: 0.15, blockChance: 0.45, diveChance: 0.45,
+  },
+  hard: {
+    name: 'Khó', reactionTime: 0.15, positionError: 0.55, aimError: 0.2, missChance: 0.02,
+    attackChance: 0.95, tipChance: 0.25, jumpServeChance: 0.35, blockChance: 0.8, diveChance: 0.85,
+  },
+};
+
+export const BLOCK = {
+  maxDepth: 1, // đứng xa lưới hơn thì tay không tới
+  halfWidth: 0.55, // nửa bề ngang vùng hai tay
+  handLow: 1.45, // so với chân (và không thấp hơn mép lưới)
+  handHigh: 2.8,
+  ballBefore: 0.45, // bóng còn cách lưới chừng này phía đối phương
+  ballAfter: 0.3, // hoặc vừa qua chừng này
+  stuffSize: 0.65, // chạm gần giữa hai tay thì dội thẳng xuống
+  stuffSpeed: 5,
+};
+
+export const DIVE = {
+  speed: 7, // m/s lúc bắt đầu lao
+  slideTime: 0.42,
+  recoverTime: 0.65, // nằm sân và đứng dậy
+};
+
+export const DRILL_GOAL = 5; // số lần đạt để hoàn thành một bài tập

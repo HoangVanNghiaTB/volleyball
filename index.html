@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bóng chuyền 2v2</title>
+    <meta name="claude:search" content="Game bóng chuyền 3D 2v2 chơi trên trình duyệt bằng bàn phím và chuột. Người chơi cùng một bot đồng đội phát, đỡ, chuyền, đập, chắn và cứu bóng trước hai bot đối thủ, có luyện tập và ba độ khó. Đồ họa tối giản. A 3D volleyball game." />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="top" hidden>
+      <div id="board" data-hud="board">
+        <span><i data-hud="serve-a">●</i> Đội bạn <b class="a" data-hud="score-a">0</b></span>
+        <span data-hud="sets"></span>
+        <span><b class="b" data-hud="score-b">0</b> Đối thủ <i data-hud="serve-b">●</i></span>
+      </div>
+      <div class="panel" data-hud="status"></div>
+      <div class="panel small" data-hud="tip"></div>
+      <div class="panel" id="message"></div>
+    </div>
+
+    <div id="corner" hidden>
+      <div id="keys">
+        WASD: đi · Shift: chạy nhanh · Space: nhảy · Chuột: ngắm<br />
+        Chuột trái: đỡ (trên không: đập) · E: chuyền (trên không: đẩy nhẹ)<br />
+        Chuột phải: lao cứu (trên không sát lưới: chắn)<br />
+        C: đổi camera · Con lăn: xa gần · M: tắt tiếng · Esc: tạm dừng
+      </div>
+      <div id="stamina"><div id="stamina-fill"></div></div>
+    </div>
+
+    <div id="menu">
+      <section class="card" data-screen="main">
+        <h1>Bóng chuyền 2v2</h1>
+        <p>Bạn và một đồng đội đấu hai đối thủ.</p>
+        <button class="primary" data-action="play">Vào trận</button>
+        <div class="row"><span>Độ khó</span><div data-list="level"></div></div>
+        <div class="row"><span>Số set</span><div>
+          <button data-setting="setsToWin" data-value="1">1 set</button>
+          <button data-setting="setsToWin" data-value="2">3 set</button>
+        </div></div>
+        <div class="row"><span>Âm thanh</span><div>
+          <button data-setting="sound" data-value="true">Bật</button>
+          <button data-setting="sound" data-value="false">Tắt</button>
+        </div></div>
+        <div class="row"><span>Gợi ý</span><div>
+          <button data-setting="hints" data-value="true">Bật</button>
+          <button data-setting="hints" data-value="false">Tắt</button>
+        </div></div>
+        <button data-action="training">Luyện tập</button>
+        <button data-action="help">Cách chơi</button>
+      </section>
+
+      <section class="card" data-screen="training" hidden>
+        <h2>Luyện tập</h2>
+        <div class="grid" data-list="drills"></div>
+        <button data-action="back">Quay lại</button>
+      </section>
+
+      <section class="card wide" data-screen="help" hidden>
+        <h2>Cách chơi</h2>
+        <p>Đưa bóng chạm sân đối phương. Mỗi đội được chạm tối đa 3 lần, một người không chạm 2 lần liên tiếp.
+          Thắng set khi đủ 15 điểm và hơn ít nhất 2.</p>
+        <table>
+          <tr><th>W A S D</th><td>Di chuyển</td></tr>
+          <tr><th>Shift</th><td>Chạy nhanh</td></tr>
+          <tr><th>Space</th><td>Nhảy</td></tr>
+          <tr><th>Chuột</th><td>Ngắm nơi muốn đưa bóng tới (vòng vàng)</td></tr>
+          <tr><th>Chuột trái</th><td>Phát · đỡ · đập (khi đang nhảy)</td></tr>
+          <tr><th>E</th><td>Chuyền · đẩy nhẹ (khi đang nhảy) · tung bóng nhảy phát</td></tr>
+          <tr><th>Chuột phải</th><td>Lao cứu · chắn (khi nhảy sát lưới)</td></tr>
+          <tr><th>C · con lăn</th><td>Đổi góc nhìn · nhìn gần, xa</td></tr>
+          <tr><th>M · Esc</th><td>Tắt tiếng · tạm dừng</td></tr>
+        </table>
+        <p><b>Vòng trắng</b> trên sân là nơi bóng sẽ rơi (đỏ: ngoài sân). <b>Vòng dưới chân</b> sáng vàng khi bóng trong tầm đánh.</p>
+        <button data-action="back">Quay lại</button>
+      </section>
+
+      <section class="card" data-screen="pause" hidden>
+        <h2>Tạm dừng</h2>
+        <button class="primary" data-action="resume">Chơi tiếp</button>
+        <button data-action="restart">Chơi lại từ đầu</button>
+        <button data-action="quit">Về menu</button>
+      </section>
+
+      <section class="card" data-screen="over" hidden>
+        <h2 data-text="result"></h2>
+        <p data-text="detail"></p>
+        <button class="primary" data-action="restart">Đấu lại</button>
+        <button data-action="quit">Về menu</button>
+      </section>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
