@@ -68,11 +68,11 @@ export function createCamera() {
   }
 
   // Chọn góc theo việc người chơi đang làm
-  function choose(player, ball, serving) {
+  function choose(player, ball, serving, tossing) {
     const up = player.y > 0;
     const tookOff = up && !airborne;
     airborne = up;
-    if (serving) shot = up ? 'serveJump' : 'nape';
+    if (serving) shot = tossing || up ? 'serveJump' : 'nape';
     else if (!up) shot = 'follow';
     // Bật nhảy khi bóng đang bên mình là để đập; bóng bên kia là chắn, giữ góc thường.
     // Đã chọn lúc bật thì giữ tới khi tiếp đất (kể cả sau cú nhảy phát)
@@ -130,8 +130,8 @@ export function createCamera() {
   }
 
   // player: vị trí nhân vật; ball: vị trí bóng đang bay hoặc null; mates: vị trí đồng đội
-  function update(player, dt, { ball = null, mates = [], serving = false, replay = false } = {}) {
-    choose(player, ball, serving && !replay);
+  function update(player, dt, { ball = null, mates = [], serving = false, tossing = false, replay = false } = {}) {
+    choose(player, ball, serving && !replay, tossing);
     compose(player, ball, replay);
     wide = !replay && index <= 1;
     updateBase();

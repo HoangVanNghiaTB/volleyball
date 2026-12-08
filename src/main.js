@@ -61,6 +61,7 @@ const topBar = document.querySelector('#top');
 const corner = document.querySelector('#corner');
 const chargeBar = document.querySelector('#charge');
 let mouseCharge = null; // số giây đã giữ chuột khi phát bóng
+let tossing = false; // đã bắt đầu giữ chuột tung bóng, tới hết cú phát
 let spaceDown = false; // đang giữ Space để tích lực nhảy
 let setCharge = null; // số giây đã giữ E
 let airForward = 0; // số giây giữ W khi đang trên không
@@ -195,6 +196,7 @@ function reset() {
   trail.clear();
   effects.clear();
   toucher = null;
+  tossing = false;
   ballView.setTeam(0);
   nameCharacters();
   view.cut();
@@ -326,7 +328,10 @@ function readCommand() {
   let action = null;
   let charge = 0;
   if (isServing()) {
-    if (pressed) mouseCharge = 0;
+    if (pressed) {
+      mouseCharge = 0;
+      tossing = true;
+    }
     if (mouseCharge !== null) {
       mouseCharge += FIXED_STEP;
       charge = Math.min(1, mouseCharge / SERVE.chargeTime);
@@ -339,6 +344,7 @@ function readCommand() {
     input.consume('KeyE');
   } else {
     mouseCharge = null;
+    tossing = false;
     if (pressed) holdArmed = true;
     action = pressed ? 'hit' : input.consume('Mouse2') ? 'special' : null;
   }
@@ -677,10 +683,12 @@ renderer.setAnimationLoop((time) => {
       .filter((_, id) => id !== 0 && shown.players[id]?.team === player.team)
       .map((character) => character.group.position),
     serving: !replay && isServing(),
+    tossing,
     replay: replay !== null,
   });
-  // Đang trên không: giữ nguyên điểm ngắm trên sân cho tới khi chuột nhúc nhích
-  aim.update(input.pointer, view.camera, player.y > 0);
+  // Đang trên không hoặc đang phát (camera đổi góc): giữ nguyên điểm ngắm trên sân
+  // cho tới khi chuột nhúc nhích
+  aim.update(input.pointer, view.camera, player.y > 0 || (tossing && isServing()));
   staminaBar.style.width = `${player.stamina * 100}%`;
   // Đang phát: cho hud biết kiểu sẽ ra với các phím đang giữ
   const keys = view.toWorld(input.axes());

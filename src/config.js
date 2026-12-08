@@ -71,7 +71,7 @@ export const CAMERA = {
   follow: { height: 6, behind: 4.6, pitch: 34 },
   // Chờ phát: sau gáy
   nape: { height: 3.4, behind: 3.8 },
-  // Nhảy phát: lên thật cao, thấy trọn hai sân
+  // Từ lúc giữ chuột tung bóng tới hết cú phát: lên thật cao, thấy trọn hai sân
   serveJump: { height: 9, behind: 6, pitch: 36 },
   // Nhảy đập: tiến sát lưới, chỉ còn bóng và sân bên họ. minZ: không đi quá gần lưới
   spike: { height: 5, behind: 1.8, pitch: 32, minZ: 2.4 },
@@ -213,7 +213,9 @@ export const SERVE = {
   chargeTime: 0.6, // giữ chừng này là đầy lực
   manualMinApex: 3.3, // giữ chuột càng lâu tung càng cao
   manualMaxApex: 5,
-  tossRange: 3.5, // bóng rơi đúng điểm ngắm, nhưng không tung xa quá chừng này (m)
+  // Bóng rơi đúng điểm ngắm, nhưng không tung xa quá chừng này (m): người phát
+  // nhảy tại chỗ sau vạch nên tung xa hơn là không với tới
+  tossRange: 1.2,
   swingWindow: 0.5,
   // Kỹ thuật chỉ có khi nhảy phát, theo phím giữ lúc chạm bóng (gia tốc m/s²)
   curve: 7, // A/D: bóng cong sang bên

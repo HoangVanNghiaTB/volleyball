@@ -270,7 +270,10 @@ export function stepGame(game, commands, dt = FIXED_STEP, random = Math.random) 
   useCourt(game.mode);
   dt *= hangScale(game, commands, dt);
 
-  game.players.forEach((player, i) => updatePlayer(player, commands[i], dt));
+  // Người tự phát chỉ nhảy tại chỗ (bot nhảy phát kiểu riêng, vẫn chạy đà được)
+  const planting = game.phase === 'serve' ||
+    (game.phase === 'rally' && game.serve?.style === 'manual' && !game.serve.hit);
+  game.players.forEach((player, i) => updatePlayer(player, commands[i], dt, planting && i === game.serverId));
   separate(game.players);
 
   if (game.phase === 'serve') {

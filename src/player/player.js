@@ -96,7 +96,8 @@ function updateDive(player, dt) {
   if (dive.time >= DIVE.slideTime + DIVE.recoverTime) player.dive = null;
 }
 
-export function updatePlayer(player, command, dt) {
+// inPlace: đang phát bóng, giữ Space thì đứng lại và nhảy thẳng lên, phím hướng chỉ để chọn kỹ thuật
+export function updatePlayer(player, command, dt, inPlace = false) {
   if (player.dive) {
     updateStamina(player, false, dt);
     updateDive(player, dt);
@@ -107,7 +108,8 @@ export function updatePlayer(player, command, dt) {
   if (grounded && command.jumpHold) {
     player.jumpMove ??= { moveX: command.moveX, moveZ: command.moveZ, sprint: command.sprint };
   }
-  const move = (grounded && player.jumpMove) || command;
+  const planted = inPlace && grounded && (command.jumpHold || command.jump);
+  const move = planted ? { moveX: 0, moveZ: 0, sprint: false } : (grounded && player.jumpMove) || command;
   const length = Math.hypot(move.moveX, move.moveZ);
   const dirX = length > 0 ? move.moveX / length : 0;
   const dirZ = length > 0 ? move.moveZ / length : 0;
@@ -132,8 +134,8 @@ export function updatePlayer(player, command, dt) {
         : PLAYER.jumpSpeed;
       player.dashing = Boolean(command.variants && player.sprinting);
       const carry = player.dashing ? PLAYER.dashCarry : PLAYER.jumpCarry;
-      player.vx *= carry;
-      player.vz *= carry;
+      player.vx *= inPlace ? 0 : carry;
+      player.vz *= inPlace ? 0 : carry;
     }
     if (command.jump || !command.jumpHold) {
       player.charge = 0;

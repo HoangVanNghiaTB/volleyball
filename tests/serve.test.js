@@ -52,7 +52,7 @@ test('tung: bóng rơi đúng điểm ngắm, giữ lâu chỉ làm cao hơn', (
     return predictLanding(ball);
   };
   // Trước, ngang, và cả phía sau người phát
-  for (const [x, z] of [[1.2, 5.5], [-0.8, 6.8], [2, 8], [1.2, 6.8]]) {
+  for (const [x, z] of [[1.2, 5.8], [0.3, 6.8], [1.8, 7.7], [1.2, 6.8]]) {
     for (const charge of [0, 1]) {
       const spot = landing(x, z, charge);
       assert.ok(Math.hypot(spot.x - x, spot.z - z) < 0.05, JSON.stringify({ x, z, spot }));
@@ -203,4 +203,43 @@ test('nhảy phát: mỗi kỹ thuật thấy rõ và vẫn qua lưới vào sâ
   assert.ok(flight(0.9, { moveZ: -1 }).time < normal.time * 0.8); // phát mạnh
   assert.ok(sideways(flight(0.9, { moveZ: 1 }), normal) > 0.25); // phát lắc
   assert.equal(flight(0.9, { moveZ: 1 }).style, 'Nhảy phát lắc');
+});
+
+test('đang phát: nhảy kèm hướng vẫn nhảy tại chỗ; đánh qua lại thì nhảy theo hướng', () => {
+  const jumpWith = (game) => {
+    const step = (command) => stepGame(game, [{ ...idle, ...command }, idle, idle, idle], FIXED_STEP, () => 0);
+    const start = { x: game.players[0].x, z: game.players[0].z };
+    const keys = { moveX: 1, moveZ: -1 };
+    for (let i = 0; i < 10; i++) step({ ...keys, jumpHold: true });
+    step({ ...keys, jumpHold: true, jump: true });
+    for (let i = 0; i < 20; i++) step(keys);
+    assert.ok(game.players[0].y > 0);
+    return Math.hypot(game.players[0].x - start.x, game.players[0].z - start.z);
+  };
+  const serving = createGame();
+  stepGame(serving, [{ ...idle, action: 'toss', charge: 1, aimX: 1.2, aimZ: -4 }, idle, idle, idle], FIXED_STEP, () => 0);
+  assert.equal(jumpWith(serving), 0);
+
+  const rally = createGame();
+  rally.phase = 'rally';
+  assert.ok(jumpWith(rally) > 0.5);
+});
+
+test('nhắm tung thật xa vẫn nhảy tại chỗ đánh tới và bóng qua lưới', () => {
+  for (const charge of [0, 0.5, 1]) {
+    const game = createGame();
+    let jumped = false;
+    let crossed = false;
+    for (let i = 0; i < 300 && !crossed; i++) {
+      const { ball, players } = game;
+      const command = { ...idle, aimX: 0, aimZ: -5 };
+      if (i === 0) Object.assign(command, { action: 'toss', charge });
+      else if (!jumped && ball.vy < 0 && ball.y < 3.9) Object.assign(command, { jump: true, jumpHold: true }), (jumped = true);
+      else if (jumped && !game.serve.hit && players[0].y > 0.4 && ball.y - players[0].y < 2.7) Object.assign(command, { action: 'hit', charge: 0.6 });
+      const events = stepGame(game, [command, idle, idle, idle], FIXED_STEP, () => 0);
+      crossed = events.some((e) => e.type === 'ball' && e.event.type === 'cross');
+    }
+    assert.ok(game.serve.hit, `lực ${charge}: không đánh tới`);
+    assert.ok(crossed, `lực ${charge}: không qua lưới`);
+  }
 });
