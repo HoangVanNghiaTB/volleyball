@@ -673,7 +673,6 @@ renderer.setAnimationLoop((time) => {
 
   view.update(characters[0].group.position, frame, {
     ball: flying,
-    landing: replay ? null : prediction,
     serving: !replay && isServing(),
     replay: replay !== null,
   });

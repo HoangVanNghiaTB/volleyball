@@ -1,11 +1,11 @@
-// Camera bám theo, điểm nhìn là trung bình có trọng số của người, bóng và sân.
+// Camera mặc định đi theo người và tự đổi góc khi phát, nhảy phát, nhảy đập.
 // Hướng ngang gần như cố định để phím đi và điểm ngắm không bị xoay lung tung.
 import * as THREE from 'three';
 import { COURT, CAMERA } from '../config.js';
 
-export const VIEW_NAMES = ['Bám bóng', 'Cố định', 'Truyền hình', 'Theo nhân vật'];
+export const VIEW_NAMES = ['Theo người', 'Cố định', 'Truyền hình', 'Theo nhân vật'];
 
-const { clamp, degToRad, radToDeg, lerp } = THREE.MathUtils;
+const { clamp, degToRad, radToDeg } = THREE.MathUtils;
 
 // Hệ số làm mượt cho mỗi khung 60 Hz, đổi sang bước thời gian bất kỳ
 const smooth = (factor, dt) => 1 - (1 - factor) ** (dt * 60);
@@ -23,35 +23,13 @@ export function createCamera() {
   let zoom = 1; // người chơi chỉnh bằng con lăn
   let widen = 1; // tự mở thêm khi bóng sắp ra khỏi hình
   let snap = true;
-  let nape = false; // đang ở góc sau gáy: từ lúc phát tới khi tiếp đất
+  let shot = 'follow'; // follow | nape | serveJump | spike
+  let airborne = false;
 
-  // Điểm nhìn = α·người + β·bóng + γ·sân
-  function aimPoint(player, ball, landing, out) {
-    const court = { x: 0, y: 0.5, z: -0.5 };
-    let alpha = 0.4;
-    let beta = 0;
-    let bx = 0;
-    let by = 0;
-    let bz = 0;
-    if (ball) {
-      // Bóng càng xa người thì càng được ưu tiên
-      const far = clamp((Math.hypot(ball.x - player.x, ball.z - player.z) - 2) / 6, 0, 1);
-      alpha = lerp(0.5, 0.25, far);
-      beta = lerp(0.2, 0.45, far);
-      // Nhìn trước về chỗ bóng sắp rơi
-      bx = landing ? lerp(ball.x, landing.x, 0.4) : ball.x;
-      bz = landing ? lerp(ball.z, landing.z, 0.4) : ball.z;
-      by = Math.min(ball.y, 5);
-    }
-    const gamma = 1 - alpha - beta;
-    return out.set(
-      alpha * player.x + beta * bx + gamma * court.x,
-      alpha * 1 + beta * by + gamma * court.y,
-      alpha * player.z + beta * bz + gamma * court.z,
-    );
-  }
+  // Điểm trên sàn nhìn thấy ở giữa hình, khi đứng ở độ cao height và chúi pitch độ
+  const floorAhead = (z, { height, pitch }) => z - height / Math.tan(degToRad(pitch));
 
-  function compose(player, { ball, landing, replay }) {
+  function compose(player, ball, replay) {
     if (replay) {
       // Xem lại: đứng chéo góc, quay theo bóng
       wantedPosition.set(COURT.width / 2 + 6.5, 4.5, COURT.length / 2 + 2);
@@ -59,14 +37,10 @@ export function createCamera() {
       wantedTarget.set(focus.x * 0.6, clamp(focus.y * 0.6, 0.8, 3), focus.z * 0.6);
       return;
     }
-    // Sân ngắn hơn thì camera tiến lại gần tương ứng
-    const shorter = (12 - COURT.length) / 2;
-    // Điểm trên sàn mà camera nhìn vào khi chúi đúng góc chuẩn
-    const lookAt = (z) => z - CAMERA.height / Math.tan(degToRad(CAMERA.servePitch));
     if (index === 1) {
-      const z = 11.6 - shorter;
-      wantedPosition.set(0, CAMERA.height, z);
-      wantedTarget.set(0, 0, lookAt(z));
+      const z = 11.6 - (12 - COURT.length) / 2; // sân ngắn hơn thì đứng gần hơn
+      wantedPosition.set(0, CAMERA.fixed.height, z);
+      wantedTarget.set(0, 0, floorAhead(z, CAMERA.fixed));
       return;
     }
     if (index === 2) {
@@ -79,25 +53,28 @@ export function createCamera() {
       wantedTarget.set(player.x * 0.7, 1.5, player.z - 4);
       return;
     }
-    const z = clamp(player.z + CAMERA.distance, CAMERA.minZ - shorter, CAMERA.maxZ - shorter);
-    if (nape) {
-      // Lúc phát: bám ngay sau gáy, nhảy thì lên theo
-      wantedPosition.set(player.x, CAMERA.napeHeight + player.y * CAMERA.napeRise, player.z + CAMERA.napeDistance);
-      wantedTarget.set(player.x * 0.4, 0.5 + player.y * 0.6, -COURT.length * 0.2);
+    if (shot === 'nape') {
+      const { height, behind } = CAMERA.nape;
+      wantedPosition.set(player.x, height, player.z + behind);
+      wantedTarget.set(player.x * 0.4, 0.5, -COURT.length * 0.2);
       return;
     }
-    wantedPosition.set(player.x * 0.5, CAMERA.height, z);
-    aimPoint(player, ball, landing, wantedTarget);
+    const view = CAMERA[shot];
+    const z = Math.max(view.minZ ?? -Infinity, player.z + view.behind);
+    wantedPosition.set(player.x * 0.9, view.height, z);
+    wantedTarget.set(player.x * 0.5, 0, floorAhead(z, view));
+  }
 
-    // Lia ngang ít thôi, góc chúi giữ trong khoảng cho phép
-    wantedTarget.x = wantedPosition.x + (wantedTarget.x - wantedPosition.x) * 0.5;
-    const depth = Math.max(4, z - wantedTarget.z);
-    const pitch = clamp(
-      Math.atan2(CAMERA.height - wantedTarget.y, depth),
-      degToRad(CAMERA.minPitch),
-      degToRad(CAMERA.maxPitch),
-    );
-    wantedTarget.y = CAMERA.height - Math.tan(pitch) * depth;
+  // Chọn góc theo việc người chơi đang làm
+  function choose(player, ball, serving) {
+    const up = player.y > 0;
+    const tookOff = up && !airborne;
+    airborne = up;
+    if (serving) shot = up ? 'serveJump' : 'nape';
+    else if (!up) shot = 'follow';
+    // Bật nhảy khi bóng đang bên mình là để đập; bóng bên kia là chắn, giữ góc thường.
+    // Đã chọn lúc bật thì giữ tới khi tiếp đất (kể cả sau cú nhảy phát)
+    else if (tookOff && shot === 'follow') shot = ball && ball.z > -0.5 ? 'spike' : 'follow';
   }
 
   function setScale(scale) {
@@ -116,11 +93,9 @@ export function createCamera() {
   }
 
   // player: vị trí nhân vật; ball: vị trí bóng đang bay hoặc null
-  function update(player, dt, { ball = null, landing = null, serving = false, replay = false } = {}) {
-    if (replay || index !== 0) nape = false;
-    else if (serving) nape = true;
-    else if (player.y <= 0) nape = false;
-    compose(player, { ball, landing, replay });
+  function update(player, dt, { ball = null, serving = false, replay = false } = {}) {
+    choose(player, ball, serving && !replay);
+    compose(player, ball, replay);
     wide = !replay && index <= 1;
     updateBase();
     if (snap) {
@@ -128,9 +103,9 @@ export function createCamera() {
       target.copy(wantedTarget);
       snap = false;
     } else {
-      // Góc sau gáy bám sát hơn để kịp theo cú nhảy
-      position.lerp(wantedPosition, smooth(nape ? 0.18 : CAMERA.followSmoothness, dt));
-      target.lerp(wantedTarget, smooth(nape ? 0.18 : CAMERA.rotationSmoothness, dt));
+      const rate = shot === 'follow' || index !== 0 || replay ? CAMERA.followSmoothness : CAMERA.jumpSmoothness;
+      position.lerp(wantedPosition, smooth(rate, dt));
+      target.lerp(wantedTarget, smooth(rate, dt));
     }
     camera.position.copy(position);
     camera.lookAt(target);

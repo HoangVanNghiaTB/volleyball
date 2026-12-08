@@ -64,22 +64,22 @@ export const COLORS = {
   landing: 0xff9d2e,
 };
 
-// Camera sau lưng, cao và góc rộng. Smoothness: phần khoảng cách đi được mỗi khung 60 Hz
+// Camera mặc định bám theo người, có bốn góc tự đổi. height: độ cao; pitch: góc chúi (độ);
+// behind: đứng sau nhân vật chừng này mét. Smoothness: phần khoảng cách đi được mỗi khung 60 Hz
 export const CAMERA = {
-  height: 6.2, // đủ cao để nhìn qua mép lưới, đủ thấp để thấy khung cảnh
-  distance: 5.6, // phía sau nhân vật
-  minZ: 11.2, // tính cho sân dài 12 m; không áp sát lưới khi nhân vật lên trước
-  maxZ: 14.4,
+  // Đứng, chạy: đứng xa lưới thì thấy cả sân, sát lưới chỉ còn thấy nửa trước sân mình
+  follow: { height: 6, behind: 4.6, pitch: 34 },
+  // Chờ phát: sau gáy
+  nape: { height: 3.4, behind: 3.8 },
+  // Nhảy phát: lên thật cao, thấy trọn hai sân
+  serveJump: { height: 9, behind: 6, pitch: 36 },
+  // Nhảy đập: tiến sát lưới, chỉ còn bóng và sân bên họ. minZ: không đi quá gần lưới
+  spike: { height: 5, behind: 1.8, pitch: 32, minZ: 2.4 },
+  fixed: { height: 6.2, pitch: 23 },
   fov: 60, // góc nhìn dọc (độ)
   otherFov: 47, // góc truyền hình, theo nhân vật, xem lại
-  servePitch: 23, // góc chúi xuống (độ)
-  minPitch: 18, // giảm khi bóng bay cao
-  maxPitch: 29,
-  napeHeight: 3.4, // lúc phát bóng: camera bám sau gáy, cao chừng này so với sàn
-  napeDistance: 3.8,
-  napeRise: 1.2, // mình nhảy 1 m thì camera lên thêm chừng này
   followSmoothness: 0.09,
-  rotationSmoothness: 0.11,
+  jumpSmoothness: 0.18, // lúc nhảy camera đổi góc nhanh hơn
   maxWiden: 1.2, // tự mở góc tối đa để giữ bóng trong hình
 };
 
