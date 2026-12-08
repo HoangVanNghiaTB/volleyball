@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIXED_STEP, PLAYER, SERVE } from '../src/config.js';
+import { COURT, FIXED_STEP, PLAYER, SERVE } from '../src/config.js';
 import { createGame, stepGame, tossPlan, planServe } from '../src/rules/game.js';
 import { createPlayer, updatePlayer } from '../src/player/player.js';
 
@@ -189,14 +189,14 @@ test('đứng phát không có kỹ thuật, phím đang giữ không đổi đ�
     assert.equal(shot.style, 'Phát thường');
     assert.deepEqual(shot.end, normal.end);
   }
-  assert.ok(normal.netY > 2.24 && normal.end.z < 0);
+  assert.ok(normal.netY > COURT.netHeight && normal.end.z < 0);
 });
 
 test('nhảy phát: mỗi kỹ thuật thấy rõ và vẫn qua lưới vào sân', () => {
   const normal = flight(0.9, {});
   for (const keys of [{}, { moveX: 1 }, { moveX: -1 }, { moveZ: -1 }, { moveZ: 1 }]) {
     const shot = flight(0.9, keys);
-    assert.ok(shot.netY > 2.24 && shot.end.z < 0 && Math.abs(shot.end.x) < 3, shot.style + JSON.stringify(shot.end));
+    assert.ok(shot.netY > COURT.netHeight && shot.end.z < 0 && Math.abs(shot.end.x) < 3, shot.style + JSON.stringify(shot.end));
   }
   assert.ok(sideways(flight(0.9, { moveX: 1 }), normal) > 0.8);
   assert.ok(sideways(flight(0.9, { moveX: -1 }), normal) > 0.8);

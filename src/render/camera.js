@@ -1,4 +1,4 @@
-// Camera mặc định đi theo người và tự đổi góc khi phát, nhảy phát, nhảy đập.
+// Camera mặc định đứng theo người, quay theo bóng và tự đổi góc khi phát, nhảy đập.
 // Hướng ngang gần như cố định để phím đi và điểm ngắm không bị xoay lung tung.
 import * as THREE from 'three';
 import { COURT, CAMERA } from '../config.js';
@@ -17,8 +17,6 @@ export function createCamera() {
   const wantedPosition = new THREE.Vector3();
   const wantedTarget = new THREE.Vector3();
   const projected = new THREE.Vector3();
-  const probe = new THREE.PerspectiveCamera(50, 1, 0.1, 200); // thử góc trước khi dùng
-  const point = new THREE.Vector3();
   let index = 0;
   let baseTan = 0.5;
   let wide = true; // góc rộng sau lưng, hay góc hẹp (truyền hình, theo nhân vật, xem lại)
@@ -31,7 +29,7 @@ export function createCamera() {
   // Điểm trên sàn nhìn thấy ở giữa hình, khi đứng ở độ cao height và chúi pitch độ
   const floorAhead = (z, { height, pitch }) => z - height / Math.tan(degToRad(pitch));
 
-  function compose(player, ball, replay) {
+  function compose(player, ball, serving, replay) {
     if (replay) {
       // Xem lại: đứng chéo góc, quay theo bóng
       wantedPosition.set(COURT.width / 2 + 6.5, 4.5, COURT.length / 2 + 2);
@@ -62,9 +60,18 @@ export function createCamera() {
       return;
     }
     const view = CAMERA[shot];
-    const z = Math.max(view.minZ ?? -Infinity, player.z + view.behind);
+    // Đang đánh qua lại thì bám theo bóng; lúc phát giữ nguyên góc đã chọn
+    const chase = !serving && ball ? CAMERA.chase : null;
+    // Bóng lùi ra sau người thì lùi theo để không lọt ra sau camera
+    const back = chase ? Math.max(player.z, ball.z - chase.slack) : player.z;
+    const z = Math.max(view.minZ ?? -Infinity, back + view.behind);
     wantedPosition.set(player.x * 0.9, view.height, z);
     wantedTarget.set(player.x * 0.5, 0, floorAhead(z, view));
+    if (!chase) return;
+    wantedPosition.x += (ball.x - wantedPosition.x) * chase.side;
+    wantedTarget.x += (ball.x - wantedTarget.x) * chase.turn;
+    wantedTarget.y = clamp(ball.y * chase.tilt, 0, chase.maxTilt);
+    wantedTarget.z += clamp((ball.z - wantedTarget.z) * chase.depth, -chase.reach, chase.reach);
   }
 
   // Chọn góc theo việc người chơi đang làm
@@ -79,43 +86,8 @@ export function createCamera() {
     else if (tookOff && shot === 'follow') shot = ball && ball.z > -0.5 ? 'spike' : 'follow';
   }
 
-  const fovFor = (scale) => radToDeg(Math.atan(baseTan * scale)) * 2;
-
-  // Lùi góc định dùng thêm back mét thì có thấy trọn từng đồng đội (chân và đầu) không
-  function seesAll(mates, back) {
-    probe.position.copy(wantedPosition);
-    probe.position.y += back * CAMERA.mates.lift;
-    probe.position.z += back;
-    probe.lookAt(wantedTarget);
-    probe.updateMatrixWorld();
-    return mates.every((mate) =>
-      [0, CAMERA.mates.tall].every((up) => {
-        point.set(mate.x, mate.y + up, mate.z).applyMatrix4(probe.matrixWorldInverse);
-        if (point.z > -probe.near) return false; // ở sau lưng camera
-        point.applyMatrix4(probe.projectionMatrix);
-        return Math.abs(point.x) <= 0.9 && Math.abs(point.y) <= 0.9;
-      }));
-  }
-
-  // Ưu tiên thấy đồng đội: lùi ra vừa đủ, lùi liên tục nên hình không giật
-  function keepMates(mates) {
-    probe.fov = fovFor(zoom);
-    probe.aspect = camera.aspect;
-    probe.updateProjectionMatrix();
-    if (!mates.length || seesAll(mates, 0)) return;
-    let low = 0;
-    let high = CAMERA.mates.maxBack;
-    for (let i = 0; i < 12; i++) {
-      const middle = (low + high) / 2;
-      if (seesAll(mates, middle)) high = middle;
-      else low = middle;
-    }
-    wantedPosition.y += high * CAMERA.mates.lift;
-    wantedPosition.z += high;
-  }
-
   function setScale(scale) {
-    camera.fov = fovFor(scale);
+    camera.fov = radToDeg(Math.atan(baseTan * scale)) * 2;
     camera.updateProjectionMatrix();
   }
 
@@ -129,14 +101,12 @@ export function createCamera() {
     return Math.min(CAMERA.maxWiden, needed);
   }
 
-  // player: vị trí nhân vật; ball: vị trí bóng đang bay hoặc null; mates: vị trí đồng đội
-  function update(player, dt, { ball = null, mates = [], serving = false, tossing = false, replay = false } = {}) {
+  // player: vị trí nhân vật; ball: vị trí bóng đang bay hoặc null
+  function update(player, dt, { ball = null, serving = false, tossing = false, replay = false } = {}) {
     choose(player, ball, serving && !replay, tossing);
-    compose(player, ball, replay);
+    compose(player, ball, serving, replay);
     wide = !replay && index <= 1;
     updateBase();
-    // Góc truyền hình đứng bên hông vốn đã thấy cả sân
-    if (!replay && index !== 2) keepMates(mates);
     if (snap) {
       position.copy(wantedPosition);
       target.copy(wantedTarget);

@@ -679,16 +679,13 @@ renderer.setAnimationLoop((time) => {
 
   view.update(characters[0].group.position, frame, {
     ball: flying,
-    mates: characters
-      .filter((_, id) => id !== 0 && shown.players[id]?.team === player.team)
-      .map((character) => character.group.position),
     serving: !replay && isServing(),
     tossing,
     replay: replay !== null,
   });
-  // Đang trên không hoặc đang phát (camera đổi góc): giữ nguyên điểm ngắm trên sân
-  // cho tới khi chuột nhúc nhích
-  aim.update(input.pointer, view.camera, player.y > 0 || (tossing && isServing()));
+  // Bóng đang bay (camera quay theo), đang trên không hoặc đang phát: giữ nguyên điểm
+  // ngắm trên sân cho tới khi chuột nhúc nhích
+  aim.update(input.pointer, view.camera, Boolean(flying) || player.y > 0 || (tossing && isServing()));
   staminaBar.style.width = `${player.stamina * 100}%`;
   // Đang phát: cho hud biết kiểu sẽ ra với các phím đang giữ
   const keys = view.toWorld(input.axes());

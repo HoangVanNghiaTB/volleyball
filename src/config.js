@@ -7,14 +7,14 @@ export const COURTS = {
     length: 9,
     width: 4.5,
     attackLine: 1.5,
-    netHeight: 2.24,
+    netHeight: 1.45, // cao hơn đầu nhân vật một đoạn; nhảy hết cỡ thì đầu gối ngang lưới
     freeZone: 2.5,
   },
   '2v2': {
     length: 12,
     width: 6,
     attackLine: 2, // tính từ vạch giữa
-    netHeight: 2.24,
+    netHeight: 1.45, // cao hơn đầu nhân vật một đoạn; nhảy hết cỡ thì đầu gối ngang lưới
     freeZone: 3,
   },
   '6v6': {
@@ -39,9 +39,9 @@ export const MODES = {
 };
 
 export const NET = {
-  depth: 1, // chiều cao của tấm lưới
+  depth: 0.7, // chiều cao của tấm lưới
   postOffset: 0.5, // cột cách biên dọc
-  antennaAbove: 0.8, // ăng-ten nhô trên mép lưới
+  antennaAbove: 0.6, // ăng-ten nhô trên mép lưới
 };
 
 export const LINE_WIDTH = 0.05;
@@ -76,9 +76,10 @@ export const CAMERA = {
   // Nhảy đập: tiến sát lưới, chỉ còn bóng và sân bên họ. minZ: không đi quá gần lưới
   spike: { height: 5, behind: 1.8, pitch: 32, minZ: 2.4 },
   fixed: { height: 6.2, pitch: 23 },
-  // Luôn thấy đồng đội (ưu tiên hơn các góc trên): lùi tối đa maxBack mét,
-  // mỗi mét lùi thì nâng lên lift mét; tall: chiều cao nhân vật cần thấy trọn
-  mates: { maxBack: 16, lift: 0.35, tall: 1.5 },
+  // Bám theo bóng lúc đánh qua lại (0 = không theo, 1 = theo hẳn):
+  // side: dời ngang camera; turn: quay ngang; depth: nhìn xa gần, tối đa reach mét;
+  // tilt: bóng cao thì ngước lên, tối đa maxTilt mét; slack: bóng lùi quá người chừng này thì lùi theo
+  chase: { side: 0.3, turn: 0.7, depth: 0.4, reach: 3, tilt: 0.4, maxTilt: 2, slack: 1 },
   fov: 60, // góc nhìn dọc (độ)
   otherFov: 47, // góc truyền hình, theo nhân vật, xem lại
   followSmoothness: 0.09,
@@ -218,7 +219,7 @@ export const SERVE = {
   tossRange: 1.2,
   swingWindow: 0.5,
   // Kỹ thuật chỉ có khi nhảy phát, theo phím giữ lúc chạm bóng (gia tốc m/s²)
-  curve: 7, // A/D: bóng cong sang bên
+  curve: 11, // A/D: bóng cong sang bên
   float: 16, // S: bóng lắc trái phải
   floatRate: 7, // độ nhanh của nhịp lắc
   jumpMinSpeed: 9, // nhảy phát: tốc độ ngang theo lực giữ chuột

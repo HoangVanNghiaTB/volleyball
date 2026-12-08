@@ -467,11 +467,11 @@ export function createCharacter(teamColor, index = 0) {
     if (player.dive) {
       legs.forEach((leg) => leg.target.set(leg.side * 0.15, name === 'dive' ? 0.1 : ANKLE, name === 'dive' ? -0.05 : leg.side * 0.2));
     } else if (player.y > 0) {
-      // Trên không: co gối khi đang lên, duỗi chân đón đất khi rơi
-      const tuck = clamp((player.vy + 3) / 6, 0, 1);
+      // Trên không: co gối khi lên tới đỉnh, duỗi chân đón đất khi rơi
+      const tuck = clamp((player.vy + 4) / 4, 0, 1);
       const back = name === 'windup' || name === 'spikeAfter' ? 0.34 : 0.12;
       legs.forEach((leg) => {
-        point.set(leg.side * 0.13, ANKLE + tuck * (leg.side < 0 ? 0.16 : 0.1), -tuck * back * 0.8);
+        point.set(leg.side * 0.13, ANKLE + tuck * (leg.side < 0 ? 0.28 : 0.22), -tuck * back * 0.8);
         leg.target.lerp(point, smooth(16, dt));
       });
     } else {
