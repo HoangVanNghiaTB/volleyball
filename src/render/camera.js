@@ -23,6 +23,10 @@ export function createCamera() {
   let zoom = 1; // người chơi chỉnh bằng con lăn
   let widen = 1; // tự mở thêm khi bóng sắp ra khỏi hình
   let snap = true;
+  let lift = 0; // 0..1, camera đang bay lên theo cú nhảy
+  const look = new THREE.Vector3();
+  const jumpPosition = new THREE.Vector3();
+  const jumpTarget = new THREE.Vector3();
 
   // Điểm nhìn = α·người + β·bóng + γ·sân
   function aimPoint(player, ball, landing, out) {
@@ -123,12 +127,24 @@ export function createCamera() {
       position.copy(wantedPosition);
       target.copy(wantedTarget);
       snap = false;
+      lift = 0;
     } else {
       position.lerp(wantedPosition, smooth(CAMERA.followSmoothness, dt));
       target.lerp(wantedTarget, smooth(CAMERA.rotationSmoothness, dt));
     }
     camera.position.copy(position);
-    camera.lookAt(target);
+    look.copy(target);
+
+    // Mình nhảy thì camera bay lên theo đầu và chúi xuống sân đối phương (trừ góc truyền hình, xem lại)
+    const wanted = replay || index === 2 ? 0 : clamp(player.y / CAMERA.jumpFull, 0, 1);
+    lift += (wanted - lift) * smooth(wanted > lift ? 0.2 : 0.08, dt);
+    if (lift > 0.001) {
+      jumpPosition.set(player.x * 0.7, CAMERA.jumpHeight, Math.max(5, player.z + CAMERA.jumpDistance));
+      jumpTarget.set(player.x * 0.35, 0, -COURT.length * 0.15);
+      camera.position.lerp(jumpPosition, lift);
+      look.lerp(jumpTarget, lift);
+    }
+    camera.lookAt(look);
 
     // Mở khá nhanh khi cần, thu lại từ từ để hình không giật
     const need = widenFor(ball);

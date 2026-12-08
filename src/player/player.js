@@ -31,6 +31,7 @@ export function createPlayer({ team = 1, x = 0, z = 3 * team } = {}) {
     charge: 0, // số giây đã giữ Space
     jumpMove: null, // hướng đi chốt lúc bấm Space
     dashing: false, // đang nhảy lấy đà
+    hang: 0, // đã dùng bao nhiêu độ dừng trong cú nhảy này (xem rules/game.js)
     sprinting: false,
     action: null, // động tác đang làm, xem contact.js
     pending: null,

@@ -24,6 +24,7 @@ export function cleanCommand(raw = {}) {
     jumpHold: raw.jumpHold === true,
     jumpSet: raw.jumpSet === true,
     variants: true,
+    hang: true, // lệnh từ người thật
     action: ['hit', 'set', 'special', 'toss'].includes(raw.action) ? raw.action : null,
     charge: Math.max(0, number(raw.charge, 1)),
     aimX: number(raw.aimX, 20),

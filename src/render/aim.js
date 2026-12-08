@@ -27,13 +27,19 @@ export function createAim() {
     marker.add(mesh);
   }
 
-  function update(pointer, camera) {
+  const last = { x: null, y: null };
+
+  // hold: chuột đứng yên thì giữ điểm ngắm cũ dù camera đang di chuyển
+  function update(pointer, camera, hold = false) {
+    const still = pointer.x === last.x && pointer.y === last.y;
+    last.x = pointer.x;
+    last.y = pointer.y;
     const maxX = COURT.width / 2 + COURT.freeZone;
     const maxZ = COURT.length / 2 + COURT.freeZone;
     camera.updateMatrixWorld();
     raycaster.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), camera);
     // Chuột chỉ lên trời thì giữ điểm cũ
-    if (raycaster.ray.intersectPlane(ground, hit)) {
+    if (!(hold && still) && raycaster.ray.intersectPlane(ground, hit)) {
       point.x = THREE.MathUtils.clamp(hit.x, -maxX, maxX);
       point.z = THREE.MathUtils.clamp(hit.z, -maxZ, maxZ);
     }

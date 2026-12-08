@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BALL, COLORS } from '../config.js';
 import { toon, outline, canvasTexture } from './toon.js';
 
-const VISUAL = 1.35; // vẽ bóng to hơn thật cho dễ theo dõi
+const VISUAL = 1.6; // vẽ bóng to hơn thật cho dễ theo dõi
 
 // Các dải vàng, xanh, trắng uốn lượn để thấy bóng xoay
 const ballTexture = () => canvasTexture(256, 128, (context, w, h) => {
@@ -46,7 +46,7 @@ export function createBallView() {
 
   // Bóng đổ nằm ngay dưới quả bóng, để canh vị trí và độ cao
   const shadow = flatMesh(
-    new THREE.CircleGeometry(BALL.radius * 1.8, 24),
+    new THREE.CircleGeometry(BALL.radius * 2.1, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false }),
     0.008,
   );

@@ -385,6 +385,7 @@ function readCommand() {
     charge,
     jumpSet,
     variants: true,
+    hang: true, // người thật: nhảy gần bóng thì có độ dừng
     aimX: aim.point.x,
     aimZ: aim.point.z,
   };
@@ -676,7 +677,8 @@ renderer.setAnimationLoop((time) => {
     serving: !replay && isServing(),
     replay: replay !== null,
   });
-  aim.update(input.pointer, view.camera);
+  // Trên không camera bay lên: giữ nguyên điểm ngắm trên sân cho tới khi chuột nhúc nhích
+  aim.update(input.pointer, view.camera, player.y > 0);
   staminaBar.style.width = `${player.stamina * 100}%`;
   // Đang phát: cho hud biết kiểu sẽ ra với các phím đang giữ
   const keys = view.toWorld(input.axes());

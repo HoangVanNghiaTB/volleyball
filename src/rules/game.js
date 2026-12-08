@@ -1,7 +1,7 @@
 // Toàn bộ trạng thái và diễn biến một trận. Không phụ thuộc Three.js:
 // sau này máy chủ online chạy đúng file này, chỉ khác nguồn lệnh điều khiển.
 
-import { COURT, BALL, PLAYER, MATCH, SERVE, FIXED_STEP, MODES, useCourt } from '../config.js';
+import { COURT, BALL, PLAYER, MATCH, SERVE, HANG, FIXED_STEP, MODES, useCourt } from '../config.js';
 import { createPlayer, updatePlayer } from '../player/player.js';
 import { updateContact } from '../player/contact.js';
 import { createBall, stepBall, launchBall, velocityToReach, heightAtNet } from '../physics/ball.js';
@@ -70,7 +70,7 @@ export function handPoint({ x, y, z, facing }) {
   const forward = 0.16;
   return {
     x: x + side * Math.cos(facing) + forward * Math.sin(facing),
-    y: y + 0.75,
+    y: y + 0.78,
     z: z - side * Math.sin(facing) + forward * Math.cos(facing),
   };
 }
@@ -237,6 +237,25 @@ function separate(players) {
   }
 }
 
+// Có người thật (lệnh mang cờ hang) đang nhảy gần bóng thì bước này chạy chậm.
+// Chậm cả trận chứ không riêng ai, để nhịp của mọi người vẫn khớp với bóng
+function hangScale(game, commands, dt) {
+  const { ball, players } = game;
+  for (const player of players) {
+    if (player.y <= 0) player.hang = 0;
+  }
+  if (game.phase !== 'rally' && game.phase !== 'practice') return 1;
+  if (!ball.active || ball.grounded || ball.y < HANG.minBallY || ball.y > HANG.maxBallY) return 1;
+  const serving = game.serve && !game.serve.hit;
+  const player = players.find((p, id) =>
+    commands[id].hang && (!serving || id === game.serverId) &&
+    p.y > HANG.minHeight && p.hang < HANG.maxTime &&
+    Math.hypot(ball.x - p.x, ball.z - p.z) < HANG.radius);
+  if (!player) return 1;
+  player.hang += dt * HANG.scale;
+  return HANG.scale;
+}
+
 // commands[i] là lệnh của người i. Trả về các sự kiện trong bước này:
 //   { type: 'launch' }                     bóng đổi đường bay
 //   { type: 'contact', id, action, hit, at }  có người chạm hoặc vung hụt
@@ -249,6 +268,7 @@ export function stepGame(game, commands, dt = FIXED_STEP, random = Math.random) 
   const { ball, match } = game;
   if (game.phase === 'over') return events;
   useCourt(game.mode);
+  dt *= hangScale(game, commands, dt);
 
   game.players.forEach((player, i) => updatePlayer(player, commands[i], dt));
   separate(game.players);
@@ -284,6 +304,7 @@ export function stepGame(game, commands, dt = FIXED_STEP, random = Math.random) 
       if (!contact) continue;
       events.push({ ...contact, type: 'contact', action: contact.type, id });
       if (!contact.hit) continue;
+      player.hang = HANG.maxTime; // đã chạm bóng thì trở lại tốc độ thường
       if (manual) {
         const plan = planServe(player, contact.at, commands[id], game.serve.power, contact.quality, random);
         launchBall(ball, contact.at, plan.velocity);

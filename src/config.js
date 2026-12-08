@@ -75,6 +75,9 @@ export const CAMERA = {
   servePitch: 23, // góc chúi xuống (độ)
   minPitch: 18, // giảm khi bóng bay cao
   maxPitch: 29,
+  jumpHeight: 8.4, // độ cao camera khi mình nhảy hết tầm, để nhìn trọn sân bên kia
+  jumpDistance: 4.2, // phía sau nhân vật lúc đó
+  jumpFull: 0.8, // nhảy cao chừng này (m) là camera lên hết
   followSmoothness: 0.09,
   rotationSmoothness: 0.11,
   maxWiden: 1.2, // tự mở góc tối đa để giữ bóng trong hình
@@ -110,6 +113,16 @@ export const PLAYER = {
   sprintTime: 2, // số giây chạy nhanh khi đầy sức
   sprintRecoverTime: 3, // số giây hồi đầy
   sprintMinToStart: 0.2, // phần sức tối thiểu để bắt đầu chạy nhanh
+};
+
+// Độ dừng khi nhảy: người thật đang trên không mà bóng ở gần thì cả trận chậm lại một nhịp
+export const HANG = {
+  scale: 0.35, // tốc độ thời gian lúc đó (1 = bình thường)
+  maxTime: 0.22, // giây trong game được chậm cho mỗi cú nhảy (ngoài đời khoảng 0,6 s)
+  radius: 1.7, // bóng cách người theo phương ngang tối đa
+  minBallY: 1.5,
+  maxBallY: 3.8,
+  minHeight: 0.15, // người đã rời sàn ít nhất chừng này
 };
 
 export const BALL = {

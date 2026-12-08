@@ -19,7 +19,7 @@ export function createIndicators() {
   dots.frustumCulled = false;
   const matrix = new THREE.Matrix4();
 
-  const reach = new THREE.Mesh(new THREE.RingGeometry(BALL.radius * 1.9, BALL.radius * 2.5, 40), flat(0x59e08a, 0.95));
+  const reach = new THREE.Mesh(new THREE.RingGeometry(BALL.radius * 2.9, BALL.radius * 3.5, 40), flat(0x59e08a, 0.95));
   reach.material.depthTest = false;
   reach.renderOrder = 11;
 
