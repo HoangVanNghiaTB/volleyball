@@ -46,6 +46,9 @@ export const NET = {
 
 export const LINE_WIDTH = 0.05;
 
+// Độ lớn khi vẽ nhân vật (1 = cao khoảng 1,7 m). Chỉ đổi hình, không đổi tầm đánh
+export const CHARACTER_SCALE = 0.8;
+
 // Vạch đứt trang trí, cách biên dọc
 export const SIDE_DASH_OFFSET = 1.25;
 

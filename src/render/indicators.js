@@ -79,7 +79,7 @@ export function createIndicators() {
       lastTouch.visible = Boolean(position);
       if (!position) return;
       lastTouch.position.set(position.x, 0, position.z);
-      arrow.position.y = position.y + 2.15;
+      arrow.position.y = position.y + 1.85;
       ring.position.y = 0.014;
     },
   };

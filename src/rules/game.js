@@ -66,11 +66,11 @@ function setUpServe(game) {
 
 // Chỗ quả bóng nằm trên tay phải, theo hướng người đang quay mặt
 export function handPoint({ x, y, z, facing }) {
-  const side = -0.58; // trong hệ của nhân vật, bên phải là x âm
-  const forward = 0.2;
+  const side = -0.47; // trong hệ của nhân vật, bên phải là x âm
+  const forward = 0.16;
   return {
     x: x + side * Math.cos(facing) + forward * Math.sin(facing),
-    y: y + 0.9,
+    y: y + 0.75,
     z: z - side * Math.sin(facing) + forward * Math.cos(facing),
   };
 }

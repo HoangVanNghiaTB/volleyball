@@ -3,7 +3,7 @@
 //   - Chân đang trụ đứng yên trên sàn (bước theo quãng đường đi được), không trượt.
 //   - Tay tới đúng chỗ bóng ở đúng bước logic cho bóng bay đi.
 import * as THREE from 'three';
-import { DIVE, PLAYER } from '../config.js';
+import { DIVE, PLAYER, CHARACTER_SCALE as SIZE } from '../config.js';
 import { toon, outline, canvasTexture, css } from './toon.js';
 
 function part(geometry, mat, x = 0, y = 0, z = 0) {
@@ -20,7 +20,7 @@ const HIP_WIDTH = 0.11;
 const SHOULDER = new THREE.Vector3(0, 1.05 - HIP, 0);
 const HEAD_Y = 1.36;
 const HEAD = 0.29;
-const MAX_ARM = 1.7; // tay là cầu rời nên được vươn xa hơn tay thật
+const MAX_ARM = 1.7 / SIZE; // tay là cầu rời nên được vươn xa hơn tay thật
 const CONTACT_HOLD = 0.07; // giây tay dừng ở điểm chạm trước khi vung theo đà
 
 const clamp = THREE.MathUtils.clamp;
@@ -178,7 +178,7 @@ function createTag() {
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
   sprite.scale.set(1.25, 0.31, 1);
-  sprite.position.y = 2;
+  sprite.position.y = 2.05 * SIZE;
   sprite.renderOrder = 12;
   sprite.visible = false;
   return {
@@ -203,7 +203,7 @@ function createTag() {
   };
 }
 
-// Nhân vật cao khoảng 1,7 m, mặt nhìn về z dương
+// Dựng cao khoảng 1,7 m rồi thu theo SIZE, mặt nhìn về z dương
 export function createCharacter(teamColor, index = 0) {
   const look = LOOKS[index % LOOKS.length];
   // Áo: màu đội, vai và sườn trắng, số ở ngực và lưng
@@ -246,6 +246,7 @@ export function createCharacter(teamColor, index = 0) {
   const upper = new THREE.Group(); // thân trên, nghiêng quanh hông
   const head = new THREE.Group();
   group.add(body);
+  body.scale.setScalar(SIZE);
   body.add(pelvis);
   pelvis.add(upper);
 
@@ -332,9 +333,10 @@ export function createCharacter(teamColor, index = 0) {
     const offsets = TOUCH[type];
     if (!offsets?.[i]) return false;
     upper.worldToLocal(out.copy(ball));
-    out.x += offsets[i][0];
-    out.y += offsets[i][1];
-    out.z += offsets[i][2];
+    // Độ lệch tính theo mét thật (bóng không bị thu nhỏ)
+    out.x += offsets[i][0] / SIZE;
+    out.y += offsets[i][1] / SIZE;
+    out.z += offsets[i][2] / SIZE;
     out.sub(SHOULDER).clampLength(0, MAX_ARM).add(SHOULDER);
     return true;
   }
@@ -441,7 +443,7 @@ export function createCharacter(teamColor, index = 0) {
     const name = chooseName(player, { serve, ball });
     face.map = name === 'cheer' || name === 'wave' ? faces.happy : name === 'sad' ? faces.sad : faces.normal;
     blob.position.y = 0.012 - group.position.y;
-    blob.scale.setScalar(Math.max(0.55, 1 - group.position.y * 0.35));
+    blob.scale.setScalar(SIZE * Math.max(0.55, 1 - group.position.y * 0.35));
     const target = POSES[name];
     const k = smooth(18, dt);
 
@@ -473,11 +475,11 @@ export function createCharacter(teamColor, index = 0) {
         leg.target.lerp(point, smooth(16, dt));
       });
     } else {
-      bob = gait(moved, dt, player.sprinting);
+      bob = gait(moved / SIZE, dt, player.sprinting); // chân ngắn đi thì bước nhiều hơn
     }
     const breathe = name === 'idle' ? Math.sin(time * 3) * 0.008 : 0;
     const hop = name === 'cheer' ? Math.abs(Math.sin(time * 7)) * 0.16 : 0;
-    body.position.y = (body.rotation.x / 1.4) * 0.32 + hop;
+    body.position.y = ((body.rotation.x / 1.4) * 0.32 + hop) * SIZE;
     pelvis.position.y = HIP - crouch * 0.65 + bob + breathe;
     legs.forEach(solveLeg);
 
@@ -505,7 +507,7 @@ export function createCharacter(teamColor, index = 0) {
     const { action } = player;
     if (action && !action.done && ball) {
       // Bóng càng gần, tay càng đưa về phía bóng, nên tới lúc chạm không bị giật
-      const distance = upper.worldToLocal(point.copy(ball)).distanceTo(SHOULDER);
+      const distance = upper.worldToLocal(point.copy(ball)).distanceTo(SHOULDER) * SIZE;
       const weight = clamp((2 - distance) / 1.1, 0, 1) ** 2;
       goal.forEach((hand, i) => {
         if (handAt(i, action.type, ball, bend)) hand.lerp(bend, weight);

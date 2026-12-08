@@ -1,6 +1,6 @@
 // Vòng dưới chân người chơi của mình: xanh, đổi vàng khi bóng trong tầm đánh
 import * as THREE from 'three';
-import { COLORS } from '../config.js';
+import { COLORS, CHARACTER_SCALE } from '../config.js';
 
 const flat = (color, opacity = 1) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
@@ -16,6 +16,7 @@ export function createReachRing() {
   ];
   for (const [geometry, material] of parts) mesh.add(new THREE.Mesh(geometry, material));
   mesh.rotation.x = -Math.PI / 2;
+  mesh.scale.setScalar(CHARACTER_SCALE);
 
   function update(position, inReach) {
     mesh.position.set(position.x, 0.016, position.z);
