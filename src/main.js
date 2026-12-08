@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { FIXED_STEP, COLORS, SERVE, PLAYER, SET, HIT } from './config.js';
+import { FIXED_STEP, COLORS, SERVE, PLAYER, SET, HIT, useCourt } from './config.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { loadSettings, saveSettings } from './settings.js';
@@ -8,6 +8,7 @@ import { predictLanding, createBall, launchBall, stepBall } from './physics/ball
 import { toss, feed, setUp } from './physics/feeds.js';
 import { reach, blockReach } from './player/contact.js';
 import { createGame, stepGame, tossPlan, serveStyle, TEAMS } from './rules/game.js';
+import { IDLE } from './net/idle.js';
 import { createBot } from './ai/bot.js';
 import { createDrill, stepDrill } from './training/drills.js';
 import { createScene } from './render/scene.js';
@@ -25,6 +26,7 @@ import { createMessage } from './ui/message.js';
 import { describeContact } from './ui/feedback.js';
 import { createHud } from './ui/hud.js';
 import { createMenu } from './ui/menu.js';
+import { createSession } from './net/session.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -65,7 +67,9 @@ let toucher = null; // người vừa chạm bóng
 const dustTimers = [0, 0, 0, 0];
 const wasUp = [false, false, false, false];
 
-let screen = 'main'; // main | training | help | pause | over | null (đang chơi)
+// main | training | help | display | pause | over | online | lobby | netpause | netover | null (đang chơi)
+let screen = 'main';
+let online = null; // phiên chơi online
 let game;
 let drill = null; // khác null khi luyện tập
 let bots = [];
@@ -102,6 +106,11 @@ const menu = createMenu(document.querySelector('#menu'), settings, {
     else if (action === 'play') startMatch();
     else if (action === 'drill') startDrill(value);
     else if (action === 'resume') open(null);
+    else if (action === 'create' || action === 'join') enterRoom(action);
+    else if (action === 'slot') online?.slot(Number(value));
+    else if (action === 'start') online?.start();
+    else if (action === 'toLobby') open('lobby');
+    else if (action === 'leaveRoom') leaveRoom();
     else if (action === 'restart') drill ? startDrill(drill.type) : startMatch();
     else if (action === 'quit') showMainMenu();
     else open(action === 'back' ? 'main' : action);
@@ -111,7 +120,7 @@ const menu = createMenu(document.querySelector('#menu'), settings, {
 function open(name) {
   screen = name;
   menu.show(name);
-  const playing = name === null || name === 'pause' || name === 'over';
+  const playing = [null, 'pause', 'over', 'netpause', 'netover'].includes(name);
   topBar.hidden = !playing;
   corner.hidden = !playing;
   input.clear();
@@ -119,7 +128,11 @@ function open(name) {
   spaceDown = false;
   setCharge = null;
   holdArmed = false;
+  // Đang online mà mở menu: báo máy chủ cho nhân vật đứng yên ngay
+  if (name === 'netpause') online.command(IDLE);
 }
+
+const pauseGame = () => open(online ? 'netpause' : 'pause');
 
 // Toàn màn hình + khóa bàn phím, để Ctrl+W không đóng tab (Chrome, Edge)
 function toggleFullscreen() {
@@ -130,11 +143,11 @@ function toggleFullscreen() {
 }
 // Lúc toàn màn hình, Esc bị trình duyệt giữ để thoát: thoát ra thì tạm dừng
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && screen === null) open('pause');
+  if (!document.fullscreenElement && screen === null) pauseGame();
 });
 // Đang giữa trận thì hỏi lại trước khi đóng tab
 window.addEventListener('beforeunload', (event) => {
-  if (screen === null || screen === 'pause') event.preventDefault();
+  if (screen === null || screen === 'pause' || screen === 'netpause') event.preventDefault();
 });
 
 // Dựng lại sân khi đổi chế độ
@@ -206,8 +219,78 @@ resize();
 
 // Chuyển sang cửa sổ khác thì tự tạm dừng
 window.addEventListener('blur', () => {
-  if (screen === null) open('pause');
+  if (screen === null) pauseGame();
 });
+
+// ---- Online ----
+const NO_SERVER = 'Không kết nối được máy chủ. Hãy mở game bằng lệnh "npm run online".';
+
+function leaveRoom() {
+  online?.close();
+  online = null;
+  showMainMenu();
+}
+
+function enterRoom(action) {
+  menu.setStatus('');
+  if (location.protocol === 'file:') return menu.setStatus(NO_SERVER);
+  const { code } = menu;
+  if (action === 'join' && code.length !== 4) return menu.setStatus('Mã phòng gồm 4 chữ cái.');
+  online ??= createSession({
+    room(room) {
+      menu.setLobby(room);
+      if (screen === 'online') open('lobby');
+    },
+    start: startOnline,
+    error: (text) => menu.setStatus(text),
+    closed() {
+      const lost = online?.room !== null;
+      online = null;
+      showMainMenu();
+      open('online');
+      menu.setStatus(lost ? 'Mất kết nối với máy chủ.' : NO_SERVER);
+    },
+  });
+  if (action === 'create') {
+    online.create({ mode: settings.mode, level: settings.level, setsToWin: settings.setsToWin });
+  } else {
+    online.join(code);
+  }
+}
+
+function startOnline(state) {
+  drill = null;
+  bots = [];
+  useCourt(state.mode);
+  game = state;
+  reset();
+  accumulator = 0;
+  open(null);
+}
+
+function onlineStep() {
+  online.command(screen === null ? readCommand() : IDLE);
+  const next = online.advance();
+  if (!next) return;
+  previous = snapshot();
+  const wasAirborne = game.players[0].y > 0;
+  game = next.state;
+  handle(next.events);
+  const airborne = game.players[0].y > 0;
+  if (airborne !== wasAirborne) audio.play(airborne ? 'jump' : 'land');
+  if (game.phase === 'over') {
+    menu.setNetResult(...result());
+    open('netover');
+  }
+}
+
+function result() {
+  const { match } = game;
+  const score = match.setsToWin > 1
+    ? `Set ${match.sets[1]} – ${match.sets[-1]}`
+    : `Tỉ số ${match.score[1]} – ${match.score[-1]}`;
+  return [match.winner === 1 ? 'Bạn thắng!' : 'Đối thủ thắng', score];
+}
 
 // Người chơi đang tới lượt phát: chuột trái là giữ rồi thả
 const isServing = () =>
@@ -358,15 +441,19 @@ function handleKeys() {
     message.show(settings.sound ? 'Bật tiếng' : 'Tắt tiếng');
   }
   if (input.consume('Escape')) {
-    if (screen === null) return open('pause');
-    if (screen === 'pause') return open(null);
+    if (screen === null) return pauseGame();
+    if (screen === 'pause' || screen === 'netpause') return open(null);
+    if (screen === 'online' || screen === 'lobby') return leaveRoom();
     if (screen === 'training' || screen === 'help' || screen === 'display') return open('main');
   }
   if (screen !== null) return;
   if (input.consume('KeyC')) message.show(`Camera: ${view.next()}`);
   if (wheel) view.zoomBy(wheel);
   if (input.consume('KeyV')) message.show(`Zoom: ${view.cycleZoom()}`);
-  if (input.consume('KeyQ')) toggleReplay();
+  if (input.consume('KeyQ')) {
+    if (online) message.show('Trận online chưa xem lại được');
+    else toggleReplay();
+  }
   if (replay) return;
   if (input.consume('KeyT')) characters[0].emote('wave');
 
@@ -438,11 +525,7 @@ function step() {
   if (airborne !== wasAirborne) audio.play(airborne ? 'jump' : 'land');
 
   if (!drill && game.phase === 'over') {
-    const { match } = game;
-    const score = match.setsToWin > 1
-      ? `Set ${match.sets[1]} – ${match.sets[-1]}`
-      : `Tỉ số ${match.score[1]} – ${match.score[-1]}`;
-    menu.setResult(match.winner === 1 ? 'Bạn thắng!' : 'Đối thủ thắng', score);
+    menu.setResult(...result());
     open('over');
   }
 }
@@ -488,15 +571,17 @@ function kickDust(players, dt) {
 const { lerp } = THREE.MathUtils;
 
 renderer.setAnimationLoop((time) => {
-  const running = screen === null;
+  // Trận online vẫn chạy khi đang mở menu
+  const running = () => screen === null || Boolean(online?.playing);
   const frame = Math.min(0.1, (time - (lastTime ?? time)) / 1000);
   lastTime = time;
   handleKeys();
 
-  if (running) {
+  if (running()) {
     accumulator += frame;
-    while (accumulator >= FIXED_STEP && screen === null) {
-      if (replay) stepReplay();
+    while (accumulator >= FIXED_STEP && running()) {
+      if (online?.playing) onlineStep();
+      else if (replay) stepReplay();
       else step();
       accumulator -= FIXED_STEP;
     }
@@ -505,7 +590,8 @@ renderer.setAnimationLoop((time) => {
   // Đang xem lại thì vẽ từ khung đã ghi thay cho trạng thái trận
   const shown = replay ? replay.frames[Math.floor(replay.index)] : game;
   const from = replay ? replay.frames[Math.max(0, Math.floor(replay.index) - 1)] : previous;
-  const alpha = replay ? replay.index % 1 : Math.max(0, Math.min(1, accumulator / FIXED_STEP));
+  const fraction = Math.max(0, Math.min(1, accumulator / FIXED_STEP));
+  const alpha = replay ? replay.index % 1 : online?.playing ? online.blend(fraction) : fraction;
   const blend = (a, b, vector) =>
     vector.set(lerp(a.x, b.x, alpha), lerp(a.y, b.y, alpha), lerp(a.z, b.z, alpha));
   // Khi tạm dừng thì tư thế đứng yên

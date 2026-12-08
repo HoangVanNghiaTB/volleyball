@@ -53,10 +53,47 @@
           <button data-setting="hints" data-value="true">Bật</button>
           <button data-setting="hints" data-value="false">Tắt</button>
         </div></div>
+        <button data-action="online">Chơi online</button>
         <button data-action="training">Luyện tập</button>
         <button data-action="help">Cách chơi</button>
         <button data-action="display">Chỉ báo</button>
         <button data-action="fullscreen">Toàn màn hình</button>
+      </section>
+
+      <section class="card" data-screen="online" hidden>
+        <h2>Chơi online</h2>
+        <p>Phòng mới dùng chế độ, độ khó và số set đang chọn ở menu chính.</p>
+        <button class="primary" data-action="create">Tạo phòng</button>
+        <div class="join">
+          <input id="code" maxlength="4" placeholder="Mã phòng" autocomplete="off" spellcheck="false" />
+          <button data-action="join">Vào phòng</button>
+        </div>
+        <p class="error" data-text="net"></p>
+        <button data-action="leaveRoom">Quay lại</button>
+      </section>
+
+      <section class="card" data-screen="lobby" hidden>
+        <h2>Phòng <span data-text="code"></span></h2>
+        <p data-text="about"></p>
+        <div class="slots" data-list="slots"></div>
+        <button class="primary" data-action="start">Bắt đầu</button>
+        <p data-text="wait">Chờ chủ phòng bắt đầu…</p>
+        <button data-action="leaveRoom">Rời phòng</button>
+      </section>
+
+      <section class="card" data-screen="netpause" hidden>
+        <h2>Menu</h2>
+        <p>Trận online không tạm dừng được.</p>
+        <button class="primary" data-action="resume">Chơi tiếp</button>
+        <button data-action="fullscreen">Toàn màn hình</button>
+        <button data-action="leaveRoom">Rời phòng</button>
+      </section>
+
+      <section class="card" data-screen="netover" hidden>
+        <h2 data-text="netresult"></h2>
+        <p data-text="netdetail"></p>
+        <button class="primary" data-action="toLobby">Về phòng</button>
+        <button data-action="leaveRoom">Rời phòng</button>
       </section>
 
       <section class="card" data-screen="display" hidden>

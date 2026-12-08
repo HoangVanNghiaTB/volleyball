@@ -1,7 +1,7 @@
-// Các màn hình phủ: chính, luyện tập, cách chơi, tạm dừng, kết thúc.
+// Các màn hình phủ: chính, luyện tập, cách chơi, tạm dừng, kết thúc, online.
 // Nút bấm khai báo bằng data-action, lựa chọn bằng data-setting + data-value.
 
-import { BOT_LEVELS } from '../config.js';
+import { BOT_LEVELS, MODES } from '../config.js';
 import { DRILLS } from '../training/drills.js';
 
 export function createMenu(root, settings, { onAction, onSetting }) {
@@ -40,9 +40,45 @@ export function createMenu(root, settings, { onAction, onSetting }) {
     }
   });
 
+  const text = (name) => root.querySelector(`[data-text="${name}"]`);
+  const code = root.querySelector('#code');
+  code.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') onAction('join');
+  });
+
   refresh();
 
   return {
+    get code() {
+      return code.value.trim().toUpperCase();
+    },
+    setStatus(message) {
+      text('net').textContent = message;
+    },
+    // room: thông điệp 'room' của máy chủ
+    setLobby(room) {
+      text('code').textContent = room.code;
+      const { teams } = MODES[room.mode];
+      const mode = teams.length === 2 ? '1 đấu 1' : '2 đấu 2';
+      text('about').textContent = `${mode} · bot ${BOT_LEVELS[room.level].name.toLowerCase()} · gửi mã này cho bạn bè`;
+      root.querySelector('[data-list="slots"]').replaceChildren(...room.slots.map((slot, id) => {
+        const button = document.createElement('button');
+        const who = id === room.you ? 'Bạn' : slot.human ? 'Người chơi' : 'Bot (bấm để ngồi)';
+        button.textContent = `Đội ${slot.team === 1 ? 1 : 2} · ${who}`;
+        button.dataset.action = 'slot';
+        button.dataset.value = id;
+        button.disabled = slot.human || room.playing;
+        button.classList.toggle('selected', id === room.you);
+        return button;
+      }));
+      root.querySelector('[data-action="start"]').hidden = !room.host || room.playing;
+      text('wait').hidden = room.host && !room.playing;
+      text('wait').textContent = room.playing ? 'Trận đang diễn ra…' : 'Chờ chủ phòng bắt đầu…';
+    },
+    setNetResult(title, detail) {
+      text('netresult').textContent = title;
+      text('netdetail').textContent = detail;
+    },
     // name = null: ẩn hết
     show(name) {
       root.hidden = !name;

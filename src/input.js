@@ -9,6 +9,7 @@ export function createInput(element) {
   // Riêng Ctrl+W chỉ chặn được khi toàn màn hình (khóa bàn phím).
   const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyC', 'KeyV', 'KeyQ', 'KeyT', 'KeyM', 'KeyF', 'KeyG', 'KeyR'];
   window.addEventListener('keydown', (event) => {
+    if (event.target instanceof HTMLInputElement) return; // đang gõ mã phòng
     if (event.code === 'Space' || (event.ctrlKey && GAME_KEYS.includes(event.code))) event.preventDefault();
     if (!event.repeat) pressed.add(event.code);
     held.add(event.code);

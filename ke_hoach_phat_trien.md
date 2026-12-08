@@ -130,6 +130,9 @@ Làm lần lượt. Chỉ sang giai đoạn sau khi đạt "Xong khi". Thời gi
 | 9.3 | Bù độ trễ: dự đoán di chuyển phía người chơi, nội suy người khác và bóng | Chơi qua internet không giật khó chịu |
 | 9.4 | Đưa máy chủ lên mạng, xử lý mất kết nối | Bạn bè ở nơi khác vào chơi được |
 
+**Tình trạng:** xong 9.1 và 9.2 (chơi trong cùng mạng). 9.3 mới có nội suy trạng thái, chưa dự đoán di chuyển của mình.
+9.4 mới có xử lý mất kết nối (bot vào thay), chưa đưa lên internet.
+
 Ước lượng thô thêm **6–10 tuần**; đây là phần khó nhất với người mới. Máy chủ quyết định bóng và điểm, trình duyệt chỉ gửi lệnh điều khiển.
 
 Mốc quan trọng nhất là **hết giai đoạn 3**. Nếu đỡ và đập chưa "đã tay" thì chỉnh tiếp ở đó, đừng vội làm bot hay đồ họa.

@@ -9,10 +9,12 @@
     "build:single": "vite build && node scripts/single-file.mjs",
     "preview": "vite preview",
     "build:web": "vite build --mode cdn && node scripts/single-file.mjs dist-web",
+    "online": "vite build && node server/index.js",
     "test": "node --test"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "vite": "^8.4.1"

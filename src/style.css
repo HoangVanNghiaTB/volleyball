@@ -65,3 +65,16 @@ th { padding: 3px 14px 3px 0; white-space: nowrap; color: #f2c14e; }
 }
 #charge[hidden] { display: none; }
 #charge div { height: 100%; background: #f2c14e; }
+
+/* Chơi online */
+.join { display: flex; gap: 8px; }
+.join input {
+  flex: 1; min-width: 0; padding: 8px 10px; border: 0; border-radius: 6px; font: inherit;
+  text-align: center; text-transform: uppercase; letter-spacing: 4px;
+}
+.join input::placeholder { text-transform: none; letter-spacing: 0; }
+.error { color: #ff9c8a; }
+.error:empty { display: none; }
+.slots { display: flex; flex-direction: column; gap: 6px; }
+button:disabled { cursor: default; opacity: 0.75; }
+h2 span { color: #f2c14e; letter-spacing: 4px; }
