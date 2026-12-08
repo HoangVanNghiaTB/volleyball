@@ -76,6 +76,9 @@ export const CAMERA = {
   // Nhảy đập: tiến sát lưới, chỉ còn bóng và sân bên họ. minZ: không đi quá gần lưới
   spike: { height: 5, behind: 1.8, pitch: 32, minZ: 2.4 },
   fixed: { height: 6.2, pitch: 23 },
+  // Luôn thấy đồng đội (ưu tiên hơn các góc trên): lùi tối đa maxBack mét,
+  // mỗi mét lùi thì nâng lên lift mét; tall: chiều cao nhân vật cần thấy trọn
+  mates: { maxBack: 16, lift: 0.35, tall: 1.5 },
   fov: 60, // góc nhìn dọc (độ)
   otherFov: 47, // góc truyền hình, theo nhân vật, xem lại
   followSmoothness: 0.09,

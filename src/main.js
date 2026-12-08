@@ -673,6 +673,9 @@ renderer.setAnimationLoop((time) => {
 
   view.update(characters[0].group.position, frame, {
     ball: flying,
+    mates: characters
+      .filter((_, id) => id !== 0 && shown.players[id]?.team === player.team)
+      .map((character) => character.group.position),
     serving: !replay && isServing(),
     replay: replay !== null,
   });
