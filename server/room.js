@@ -1,4 +1,4 @@
-// Một phòng chơi: chỗ ngồi, bot lấp chỗ trống, và trận đấu do máy chủ giữ.
+// Một phòng chơi: ghế ngồi, bot do chủ phòng thêm, và trận đấu do máy chủ giữ.
 // Không biết gì về mạng; index.js lo gửi nhận.
 
 import { MODES, BOT_LEVELS, FIXED_STEP } from '../src/config.js';
@@ -42,7 +42,9 @@ export function createRoom({ code, mode, level, setsToWin }, random = Math.rando
     events: [], // sự kiện chưa gửi đi
   };
   const teams = MODES[room.mode].teams;
-  room.slots = teams.map(() => null); // { client, queue, last } hoặc null (bot)
+  room.slots = teams.map(() => null); // người ngồi: { client, queue, last } hoặc null
+  room.botSeats = teams.map(() => false); // ghế chủ phòng đã thêm bot
+  let host = null;
   const seatOf = (client) => room.slots.findIndex((seat) => seat?.client === client);
   const botFor = (id) => {
     const team = teams[id];
@@ -61,20 +63,36 @@ export function createRoom({ code, mode, level, setsToWin }, random = Math.rando
     get empty() {
       return room.slots.every((seat) => !seat);
     },
-    // Chủ phòng là người ngồi chỗ nhỏ nhất
+    // Chủ phòng là người tạo; rời đi thì chuyển cho người còn lại
     get host() {
-      return room.slots.find(Boolean)?.client ?? null;
+      return host;
+    },
+    // Đủ người hoặc bot ở mọi ghế mới bắt đầu được
+    get full() {
+      return teams.every((_, id) => room.slots[id] || room.botSeats[id]);
     },
 
-    // Người đầu vào chỗ 0; người sau ưu tiên làm đối thủ. Trả về chỗ ngồi hoặc -1 nếu đầy
+    // Người đầu vào chỗ 0; người sau ưu tiên làm đối thủ. Hết ghế trống thì thế chỗ một bot.
+    // Trả về chỗ ngồi hoặc -1 nếu đã đủ người
     join(client) {
       if (seatOf(client) >= 0) return seatOf(client);
-      const free = room.slots.map((seat, id) => (seat ? -1 : id)).filter((id) => id >= 0);
-      if (!free.length) return -1;
+      const open = teams.map((_, id) => id).filter((id) => !room.slots[id]);
+      if (!open.length) return -1;
+      const free = open.filter((id) => !room.botSeats[id]);
+      const choices = free.length ? free : open;
       const mine = room.slots.reduce((sum, seat, id) => sum + (seat ? teams[id] : 0), 0);
-      const slot = free.find((id) => teams[id] * mine < 0) ?? free[0];
+      const slot = choices.find((id) => teams[id] * mine < 0) ?? choices[0];
       room.slots[slot] = { client, queue: [], last: IDLE, silent: 0 };
+      room.botSeats[slot] = false;
+      host ??= client;
       return slot;
+    },
+
+    // Chủ phòng thêm (on = true) hoặc bỏ bot ở một ghế không có người
+    setBot(client, slot, on) {
+      if (room.playing || client !== host || !(slot >= 0 && slot < teams.length) || room.slots[slot]) return false;
+      room.botSeats[slot] = on === true;
+      return true;
     },
 
     // Đang chơi thì bot vào thay người vừa rời
@@ -82,20 +100,25 @@ export function createRoom({ code, mode, level, setsToWin }, random = Math.rando
       const slot = seatOf(client);
       if (slot < 0) return;
       room.slots[slot] = null;
-      if (room.game) room.bots[slot] = botFor(slot);
+      if (host === client) host = room.slots.find(Boolean)?.client ?? null;
+      if (room.playing) {
+        room.botSeats[slot] = true;
+        room.bots[slot] = botFor(slot);
+      }
     },
 
-    // Đổi sang chỗ trống (chỉ khi chưa chơi)
+    // Đổi sang ghế trống (chỉ khi chưa chơi)
     move(client, slot) {
       const from = seatOf(client);
-      if (room.playing || from < 0 || !(slot >= 0 && slot < teams.length) || room.slots[slot]) return false;
+      if (room.playing || from < 0 || !(slot >= 0 && slot < teams.length)) return false;
+      if (room.slots[slot] || room.botSeats[slot]) return false;
       room.slots[slot] = room.slots[from];
       room.slots[from] = null;
       return true;
     },
 
     start(client) {
-      if (room.playing || client !== room.host) return false;
+      if (room.playing || client !== host || !room.full) return false;
       room.game = createGame({ mode: room.mode, setsToWin: room.setsToWin });
       room.bots = teams.map((_, id) => (room.slots[id] ? null : botFor(id)));
       for (const seat of room.slots) {

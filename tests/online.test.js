@@ -7,6 +7,11 @@ import { IDLE } from '../src/net/idle.js';
 import { localState, localEvent, worldCommand, viewOrder } from '../src/net/view.js';
 
 const room = (options) => createRoom({ code: 'ABCD', mode: '2v2', ...options }, () => 0.5);
+// Chủ phòng thêm bot vào mọi ghế trống rồi bắt đầu
+const startWithBots = (r, host) => {
+  r.teams.forEach((_, id) => r.setBot(host, id, true));
+  return r.start(host);
+};
 const run = (r, ticks) => {
   for (let i = 0; i < ticks; i++) r.tick();
 };
@@ -28,15 +33,35 @@ test('chỉ chủ phòng được bắt đầu, và đổi được sang chỗ t
   r.join('b');
   assert.equal(r.move('b', 1), true);
   assert.equal(r.move('b', 0), false);
+  assert.equal(r.start('a'), false); // còn ghế trống
+  assert.equal(r.setBot('b', 2, true), false);
+  assert.equal(r.setBot('a', 1, true), false); // ghế đang có người
+  assert.equal(r.setBot('a', 2, true), true);
+  assert.equal(r.move('b', 2), false); // ghế đã có bot
+  assert.equal(r.setBot('a', 3, true), true);
   assert.equal(r.start('b'), false);
   assert.equal(r.start('a'), true);
-  assert.equal(r.move('b', 2), false);
+  assert.equal(r.move('b', 0), false);
+});
+
+test('ghế mặc định để trống; người vào sau thế chỗ bot khi hết ghế', () => {
+  const r = room();
+  r.join('a');
+  assert.deepEqual(r.botSeats, [false, false, false, false]);
+  assert.equal(r.full, false);
+  for (const id of [1, 2, 3]) r.setBot('a', id, true);
+  assert.equal(r.full, true);
+  const seat = r.join('b');
+  assert.ok(seat > 0);
+  assert.equal(r.botSeats[seat], false);
+  r.move('a', 0);
+  assert.equal(r.host, 'a');
 });
 
 test('một mình trong phòng: bot lấp chỗ trống và trận vẫn diễn ra', () => {
   const r = room();
   r.join('a');
-  r.start('a');
+  startWithBots(r, 'a');
   r.input('a', { ...IDLE, action: 'toss', charge: 0.5 }); // người phát đầu tiên là mình
   run(r, 60 * 60);
   const { match } = r.game;
@@ -46,7 +71,7 @@ test('một mình trong phòng: bot lấp chỗ trống và trận vẫn diễn 
 test('lệnh của người chơi điều khiển đúng nhân vật, im lặng thì dừng', () => {
   const r = room();
   r.join('a');
-  r.start('a');
+  startWithBots(r, 'a');
   const start = r.game.players[0].x;
   for (let i = 0; i < 20; i++) {
     r.input('a', { ...IDLE, moveX: 1 });
@@ -62,7 +87,7 @@ test('lệnh của người chơi điều khiển đúng nhân vật, im lặng 
 test('dồn ứ lệnh không làm mất cú bấm', () => {
   const r = room();
   r.join('a');
-  r.start('a');
+  startWithBots(r, 'a');
   r.input('a', { ...IDLE, action: 'toss', charge: 0.5, jump: true });
   for (let i = 0; i < 20; i++) r.input('a', { ...IDLE });
   const { queue } = r.slots[0];
@@ -74,7 +99,7 @@ test('rời phòng giữa trận thì bot thay, chủ phòng chuyển sang ngư�
   const r = room();
   r.join('a');
   r.join('b');
-  r.start('a');
+  startWithBots(r, 'a');
   r.leave('a');
   assert.equal(r.host, 'b');
   run(r, 600);
@@ -94,7 +119,7 @@ test('dữ liệu bậy từ máy khách bị lọc', () => {
 test('góc nhìn của đội bên kia: mình là số 0, đứng ở phía z dương, tỉ số đảo lại', () => {
   const r = room();
   r.join('a');
-  r.start('a');
+  startWithBots(r, 'a');
   r.game.match.score[1] = 3;
   const { state } = r.flush();
   assert.deepEqual(viewOrder(r.teams, 2), [2, 3, 0, 1]);
@@ -115,7 +140,7 @@ test('góc nhìn của đội bên kia: mình là số 0, đứng ở phía z d�
 test('trạng thái gửi qua mạng (JSON) không mất thông tin', () => {
   const r = room();
   r.join('a');
-  r.start('a');
+  startWithBots(r, 'a');
   for (let i = 0; i < 40; i++) {
     run(r, 30);
     if (!r.playing) break;

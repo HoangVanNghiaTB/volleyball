@@ -49,6 +49,7 @@ export function createSession(handlers, open = connect) {
     create: (options) => link.send({ t: 'create', ...options }),
     join: (code) => link.send({ t: 'join', code }),
     slot: (slot) => link.send({ t: 'slot', slot }),
+    bot: (slot, on) => link.send({ t: 'bot', slot, on }),
     start: () => link.send({ t: 'start' }),
 
     command(command) {

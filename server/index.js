@@ -66,7 +66,7 @@ export function startServer({ port = 3000, host = '0.0.0.0', random } = {}) {
         you: room.seatOf(seat.client),
         host: room.host === seat.client,
         playing: room.playing,
-        slots: room.slots.map((other, id) => ({ team: room.teams[id], human: Boolean(other) })),
+        slots: room.slots.map((other, id) => ({ team: room.teams[id], human: Boolean(other), bot: room.botSeats[id] })),
       });
     }
   }
@@ -104,6 +104,9 @@ export function startServer({ port = 3000, host = '0.0.0.0', random } = {}) {
     },
     slot(client, message) {
       if (client.room?.move(client, message.slot)) announce(client.room);
+    },
+    bot(client, message) {
+      if (client.room?.setBot(client, message.slot, message.on)) announce(client.room);
     },
     start(client) {
       const { room } = client;

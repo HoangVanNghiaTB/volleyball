@@ -111,6 +111,8 @@ const menu = createMenu(document.querySelector('#menu'), settings, {
     else if (action === 'resume') open(null);
     else if (action === 'create' || action === 'join') enterRoom(action);
     else if (action === 'slot') online?.slot(Number(value));
+    else if (action === 'addBot') online?.bot(Number(value), true);
+    else if (action === 'removeBot') online?.bot(Number(value), false);
     else if (action === 'start') online?.start();
     else if (action === 'toLobby') open('lobby');
     else if (action === 'leaveRoom') leaveRoom();

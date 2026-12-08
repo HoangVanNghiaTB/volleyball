@@ -20,7 +20,7 @@ Lệnh này đóng gói game rồi mở máy chủ ở cổng 3000, và in ra đ
 
 1. Trên máy này mở `http://localhost:3000`. Máy khác **cùng mạng Wi-Fi** mở địa chỉ dạng `http://192.168.x.x:3000`.
 2. Một người bấm **Chơi online → Tạo phòng** và gửi mã 4 chữ cho bạn bè; người kia nhập mã rồi **Vào phòng**.
-3. Chọn chỗ ngồi (cùng đội hoặc đối đầu), chủ phòng bấm **Bắt đầu**. Chỗ trống do bot đánh.
+3. Chọn ghế (cùng đội hoặc đối đầu). Thiếu người thì chủ phòng bấm **+ Bot**; đủ ghế mới **Bắt đầu** được.
 
 Lần đầu Windows có thể hỏi cho phép Node.js qua tường lửa: chọn cho phép ở mạng riêng thì máy khác mới vào được.
 Tắt máy chủ bằng Ctrl+C.

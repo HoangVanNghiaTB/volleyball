@@ -60,20 +60,38 @@ export function createMenu(root, settings, { onAction, onSetting }) {
       text('code').textContent = room.code;
       const { teams } = MODES[room.mode];
       const mode = teams.length === 2 ? '1 đấu 1' : '2 đấu 2';
-      text('about').textContent = `${mode} · bot ${BOT_LEVELS[room.level].name.toLowerCase()} · gửi mã này cho bạn bè`;
-      root.querySelector('[data-list="slots"]').replaceChildren(...room.slots.map((slot, id) => {
+      text('about').textContent = `${mode} · gửi mã này cho bạn bè · bấm ghế trống để đổi chỗ`;
+      const make = (label, action, value) => {
         const button = document.createElement('button');
-        const who = id === room.you ? 'Bạn' : slot.human ? 'Người chơi' : 'Bot (bấm để ngồi)';
-        button.textContent = `Đội ${slot.team === 1 ? 1 : 2} · ${who}`;
-        button.dataset.action = 'slot';
-        button.dataset.value = id;
-        button.disabled = slot.human || room.playing;
-        button.classList.toggle('selected', id === room.you);
+        button.textContent = label;
+        button.dataset.action = action;
+        button.dataset.value = value;
         return button;
+      };
+      root.querySelector('[data-list="slots"]').replaceChildren(...room.slots.map((slot, id) => {
+        const who = id === room.you ? 'Bạn' : slot.human ? 'Người chơi' : slot.bot ? 'Bot' : 'Ghế trống';
+        const seat = make(`Đội ${slot.team === 1 ? 1 : 2} · ${who}`, 'slot', id);
+        seat.disabled = slot.human || slot.bot || room.playing;
+        seat.classList.toggle('selected', id === room.you);
+        seat.classList.toggle('vacant', !slot.human && !slot.bot);
+        const line = document.createElement('div');
+        line.className = 'seat';
+        line.append(seat);
+        // Chỉ chủ phòng thêm, bỏ bot
+        if (room.host && !room.playing && !slot.human) {
+          line.append(slot.bot ? make('Bỏ bot', 'removeBot', id) : make('+ Bot', 'addBot', id));
+        }
+        return line;
       }));
-      root.querySelector('[data-action="start"]').hidden = !room.host || room.playing;
-      text('wait').hidden = room.host && !room.playing;
-      text('wait').textContent = room.playing ? 'Trận đang diễn ra…' : 'Chờ chủ phòng bắt đầu…';
+      const full = room.slots.every((slot) => slot.human || slot.bot);
+      const startButton = root.querySelector('[data-action="start"]');
+      startButton.hidden = !room.host || room.playing;
+      startButton.disabled = !full;
+      const wait = room.playing ? 'Trận đang diễn ra…'
+        : !full ? (room.host ? 'Còn ghế trống: chờ bạn bè vào hoặc thêm bot.' : 'Đang chờ đủ người…')
+        : room.host ? '' : 'Chờ chủ phòng bắt đầu…';
+      text('wait').textContent = wait;
+      text('wait').hidden = !wait;
     },
     setNetResult(title, detail) {
       text('netresult').textContent = title;
