@@ -1,6 +1,6 @@
 // Lựa chọn của người chơi, nhớ lại ở lần mở sau nếu trình duyệt cho phép
 const KEY = 'volleyball-settings';
-const DEFAULTS = { mode: '2v2', level: 'normal', setsToWin: 1, sound: true, hints: true, landing: true, reach: true, lastTouch: true, path: true };
+const DEFAULTS = { mode: '2v2', venue: 'park', level: 'normal', setsToWin: 1, sound: true, hints: true, landing: true, reach: true, lastTouch: true, path: true };
 
 export function loadSettings() {
   try {

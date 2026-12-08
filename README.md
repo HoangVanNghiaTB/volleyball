@@ -1,6 +1,7 @@
 # Bóng chuyền 3D: 2 đấu 2 và 1 đấu 1
 
 Game bóng chuyền 3D tối giản chạy trên trình duyệt: chơi với bot, hoặc chơi online với bạn bè.
+Đồ họa kiểu hoạt hình viền đen, ba khung cảnh: công viên, nhà thi đấu, sân lớn (chọn ở menu).
 
 ## Chạy trên máy
 

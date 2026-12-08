@@ -15,7 +15,7 @@ export function createIndicators() {
   serveZone.position.set(0, 0.006, COURT.length / 2 + COURT.freeZone / 2);
 
   // Đường bay dự kiến của quả phát
-  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), flat(0xe0392f, 0.9), MAX_DOTS);
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), flat(0xc4101c, 1), MAX_DOTS);
   dots.frustumCulled = false;
   const matrix = new THREE.Matrix4();
 
@@ -31,7 +31,16 @@ export function createIndicators() {
   ring.rotation.x = -Math.PI / 2;
   lastTouch.add(arrow, ring);
 
-  group.add(serveZone, dots, reach, lastTouch);
+  // Vạch sáng ở cuối sân mình lúc phát
+  const baseline = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 0.12), flat(0xff6a6a, 0.9));
+  const placeBaseline = () => {
+    baseline.scale.x = COURT.width + 0.4;
+    baseline.position.set(0, 0.03, COURT.length / 2);
+  };
+  placeBaseline();
+  baseline.visible = false;
+
+  group.add(serveZone, baseline, dots, reach, lastTouch);
   for (const item of [serveZone, dots, reach, lastTouch]) item.visible = false;
 
   return {
@@ -41,9 +50,11 @@ export function createIndicators() {
       serveZone.geometry.dispose();
       serveZone.geometry = new THREE.PlaneGeometry(COURT.width, COURT.freeZone - 0.4);
       serveZone.position.z = COURT.length / 2 + COURT.freeZone / 2;
+      placeBaseline();
     },
     serveZone(visible) {
       serveZone.visible = visible;
+      baseline.visible = visible;
     },
     // points: danh sách { x, y, z } hoặc null
     trajectory(points) {

@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { COURT, NET, LINE_WIDTH, SIDE_DASH_OFFSET, COLORS } from '../config.js';
+import { toon, outline, canvasTexture } from './toon.js';
+import { THEMES } from './venue.js';
 
-const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+const material = (color) => toon(color);
 
 // Một hình chữ nhật nằm phẳng trên sàn
 function flat(width, length, mat, x, y, z) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, y, z);
-  mesh.receiveShadow = true;
   return mesh;
 }
 
 function box(w, h, d, mat, x, y, z) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
-  mesh.castShadow = true;
   return mesh;
 }
 
@@ -26,17 +26,19 @@ function strand(w, h, mat, x, y) {
   return mesh;
 }
 
-function createFloor() {
+function createFloor(theme) {
   const { width, length, freeZone } = COURT;
   const group = new THREE.Group();
-  group.add(flat(width + freeZone * 2, length + freeZone * 2, material(COLORS.freeZone), 0, 0, 0));
-  group.add(flat(width, length, material(COLORS.court), 0, 0.002, 0));
+  const surface = ({ draw, tile }, w, l, y) =>
+    group.add(flat(w, l, toon(0xffffff, { map: canvasTexture(256, 256, draw, [w / tile, l / tile]) }), 0, y, 0));
+  surface(theme.free, width + freeZone * 2, length + freeZone * 2, 0);
+  surface(theme.court, width, length, 0.002);
   return group;
 }
 
-function createLines() {
+function createLines(theme) {
   const { width, length, attackLine } = COURT;
-  const mat = material(COLORS.line);
+  const mat = material(theme.line);
   const group = new THREE.Group();
   const line = (w, l, x, z) => group.add(flat(w, l, mat, x, 0.004, z));
 
@@ -61,19 +63,19 @@ function createLines() {
   return group;
 }
 
-function createNet() {
+function createNet(theme) {
   const { width, netHeight } = COURT;
   const group = new THREE.Group();
-  // Sợi lưới mảnh và trong để không che sân đối phương
-  const netMat = new THREE.MeshBasicMaterial({ color: COLORS.net, transparent: true, opacity: 0.55, depthWrite: false });
+  // Lưới ô vuông đen, hơi trong để không che sân đối phương
+  const netMat = new THREE.MeshBasicMaterial({ color: COLORS.net, transparent: true, opacity: 0.66, depthWrite: false });
   const tapeMat = material(COLORS.line);
-  const postMat = material(COLORS.post);
+  const postMat = material(theme.post);
   const bottom = netHeight - NET.depth;
   const postX = width / 2 + NET.postOffset;
 
   // Mắt lưới: các sợi dọc và ngang
-  const cell = 0.16;
-  const thread = 0.007;
+  const cell = 0.17;
+  const thread = 0.012;
   const columns = Math.round((postX * 2) / cell);
   for (let i = 0; i <= columns; i++) {
     const x = -postX + (i * postX * 2) / columns;
@@ -85,10 +87,11 @@ function createNet() {
   }
 
   // Băng trắng mép trên; mép trên đúng bằng netHeight
-  group.add(box(postX * 2, 0.05, 0.03, tapeMat, 0, netHeight - 0.025, 0));
+  group.add(outline(box(postX * 2, 0.08, 0.035, tapeMat, 0, netHeight - 0.04, 0), 0.008));
+  group.add(box(postX * 2, 0.035, 0.03, tapeMat, 0, bottom, 0));
 
   for (const side of [-1, 1]) {
-    group.add(box(0.1, netHeight + 0.1, 0.1, postMat, side * postX, (netHeight + 0.1) / 2, 0));
+    group.add(outline(box(0.12, netHeight + 0.1, 0.12, postMat, side * postX, (netHeight + 0.1) / 2, 0), 0.012));
     group.add(box(0.05, NET.depth, 0.03, tapeMat, side * (width / 2), bottom + NET.depth / 2, 0));
 
     // Ăng-ten sọc đỏ trắng, thẳng với biên dọc
@@ -105,8 +108,9 @@ function createNet() {
   return group;
 }
 
-export function createCourt() {
+export function createCourt(name = 'park') {
+  const theme = THEMES[name] ?? THEMES.park;
   const court = new THREE.Group();
-  court.add(createFloor(), createLines(), createNet());
+  court.add(createFloor(theme), createLines(theme), createNet(theme));
   return court;
 }

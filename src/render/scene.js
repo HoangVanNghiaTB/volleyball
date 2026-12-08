@@ -1,22 +1,28 @@
 import * as THREE from 'three';
-import { COURT, COLORS } from '../config.js';
+import { createVenue, createSky, THEMES } from './venue.js';
 
 export function createScene() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(COLORS.background);
 
-  // Ánh sáng môi trường để không có vùng quá tối
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7a70, 1.6));
-
-  // Một nguồn sáng chính, bóng đổ mềm
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(5, 12, 6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  const reach = COURT.length / 2 + COURT.freeZone;
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
-  sun.shadow.intensity = 0.5;
+  // Sáng đều, một nguồn chính tạo nấc sáng tối kiểu hoạt hình.
+  // Bóng dưới chân là hình tròn vẽ riêng, không dùng bóng đổ thật.
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9488, 1.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+  sun.position.set(5, 12, 8);
   scene.add(sun);
+
+  const built = new Map(); // dựng mỗi khung cảnh một lần
+  let current = null;
+
+  scene.setTheme = (name) => {
+    const theme = THEMES[name] ? name : 'park';
+    if (current?.name === theme) return;
+    if (current) scene.remove(current.group);
+    if (!built.has(theme)) built.set(theme, { name: theme, group: createVenue(theme), sky: createSky(theme) });
+    current = built.get(theme);
+    scene.background = current.sky;
+    scene.add(current.group);
+  };
 
   return scene;
 }

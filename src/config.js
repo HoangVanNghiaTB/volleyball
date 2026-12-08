@@ -50,31 +50,28 @@ export const LINE_WIDTH = 0.05;
 export const SIDE_DASH_OFFSET = 1.25;
 
 export const COLORS = {
-  background: 0xcfdde3,
-  court: 0x6f9e7a,
-  freeZone: 0x4f7360,
-  line: 0xf4f1e6,
-  net: 0x2f3437,
-  post: 0x4a5257,
+  line: 0xfbfbf7,
+  net: 0x14151a,
   antenna: 0xd1483f,
-  teamA: 0xe07a3f,
-  teamB: 0x3d6fb6,
-  skin: 0xe8c3a0,
-  shorts: 0x2f3a45,
-  aim: 0xf2c14e,
+  teamA: 0x2f9bf0,
+  teamB: 0xec4aa6,
+  aim: 0x6ef0a0,
+  ready: 0xffd54a,
+  self: 0x35d8ff,
+  landing: 0xff9d2e,
 };
 
 // Camera sau lưng, cao và góc rộng. Smoothness: phần khoảng cách đi được mỗi khung 60 Hz
 export const CAMERA = {
-  height: 7.6, // đủ cao để nhìn qua mép lưới sang sân đối phương
-  distance: 4.8, // phía sau nhân vật
-  minZ: 10.8, // tính cho sân dài 12 m; không áp sát lưới khi nhân vật lên trước
-  maxZ: 14,
-  fov: 65, // góc nhìn dọc (độ)
+  height: 6.2, // đủ cao để nhìn qua mép lưới, đủ thấp để thấy khung cảnh
+  distance: 5.6, // phía sau nhân vật
+  minZ: 11.2, // tính cho sân dài 12 m; không áp sát lưới khi nhân vật lên trước
+  maxZ: 14.4,
+  fov: 60, // góc nhìn dọc (độ)
   otherFov: 47, // góc truyền hình, theo nhân vật, xem lại
-  servePitch: 34, // góc chúi xuống (độ)
-  minPitch: 24, // giảm khi bóng bay cao
-  maxPitch: 38,
+  servePitch: 23, // góc chúi xuống (độ)
+  minPitch: 18, // giảm khi bóng bay cao
+  maxPitch: 29,
   followSmoothness: 0.09,
   rotationSmoothness: 0.11,
   maxWiden: 1.2, // tự mở góc tối đa để giữ bóng trong hình
@@ -83,7 +80,7 @@ export const CAMERA = {
 // Vệt phía sau bóng
 export const TRAIL = {
   seconds: 0.45, // dài bao lâu
-  width: 1.4, // so với bán kính bóng
+  width: 1.8, // so với bán kính bóng
   opacity: 0.85,
 };
 

@@ -3,23 +3,24 @@
 //   - Chân đang trụ đứng yên trên sàn (bước theo quãng đường đi được), không trượt.
 //   - Tay tới đúng chỗ bóng ở đúng bước logic cho bóng bay đi.
 import * as THREE from 'three';
-import { COLORS, DIVE, PLAYER } from '../config.js';
-
-const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
+import { DIVE, PLAYER } from '../config.js';
+import { toon, outline, canvasTexture, css } from './toon.js';
 
 function part(geometry, mat, x = 0, y = 0, z = 0) {
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  return mesh;
+  return outline(mesh);
 }
 
-const HIP = 0.84;
-const BONE = 0.42; // đùi và cẳng chân dài bằng nhau
-const ANKLE = 0.07;
+// Dáng hoạt hình: đầu to, người và chân ngắn
+const HIP = 0.62;
+const BONE = 0.31; // đùi và cẳng chân dài bằng nhau
+const ANKLE = 0.08;
 const HIP_WIDTH = 0.11;
-const SHOULDER = new THREE.Vector3(0, 1.38 - HIP, 0);
-const MAX_ARM = 1.35; // tay là cầu rời nên được vươn xa hơn tay thật một chút
+const SHOULDER = new THREE.Vector3(0, 1.05 - HIP, 0);
+const HEAD_Y = 1.36;
+const HEAD = 0.29;
+const MAX_ARM = 1.7; // tay là cầu rời nên được vươn xa hơn tay thật
 const CONTACT_HOLD = 0.07; // giây tay dừng ở điểm chạm trước khi vung theo đà
 
 const clamp = THREE.MathUtils.clamp;
@@ -31,12 +32,12 @@ const pose = (lean, right, left, crouch = 0.04, stance = 0.14) =>
   ({ lean, hands: [right, left], crouch, stance });
 
 const POSES = {
-  idle: pose(0.08, [-0.3, 0.98, 0.16], [0.3, 0.98, 0.16], 0.06, 0.18),
-  move: pose(0.14, [-0.32, 1.02, 0.05], [0.32, 1.02, 0.05]),
-  sprint: pose(0.32, [-0.3, 1.1, 0.05], [0.3, 1.1, 0.05], 0.09, 0.12),
+  idle: pose(0.08, [-0.42, 0.78, 0.14], [0.42, 0.78, 0.14], 0.06, 0.18),
+  move: pose(0.14, [-0.42, 0.82, 0.05], [0.42, 0.82, 0.05]),
+  sprint: pose(0.32, [-0.4, 0.9, 0.05], [0.4, 0.9, 0.05], 0.09, 0.12),
   // Lấy đà: chạy tới với bóng cao, hai tay đưa ra sau
-  approach: pose(0.36, [-0.34, 1.05, -0.42], [0.34, 1.05, -0.42], 0.12, 0.13),
-  hold: pose(0.1, [-0.12, 1.05, 0.4], [0.12, 1.05, 0.4]),
+  approach: pose(0.36, [-0.4, 0.9, -0.45], [0.4, 0.9, -0.45], 0.12, 0.13),
+  hold: pose(0.05, [-0.57, 0.69, 0.2], [0.4, 0.8, 0.14]), // bóng đặt trên tay phải
   tossUp: pose(-0.1, [-0.34, 1.3, -0.2], [0.14, 2.05, 0.38], 0.02, 0.18), // vừa tung bóng
   takeoff: pose(-0.05, [-0.3, 1.9, 0.15], [0.3, 1.9, 0.15]),
   // Giai đoạn của cú đập: kéo tay ra sau, tay kia chỉ bóng → chạm → vung theo đà
@@ -54,8 +55,8 @@ const POSES = {
   dive: pose(0, [-0.15, 2, 0.1], [0.15, 2, 0.1]), // thân nằm sấp nên "lên" là ra trước
   getUp: pose(0.55, [-0.3, 0.55, 0.45], [0.34, 1.0, 0.2], 0.3, 0.22),
   cheer: pose(-0.12, [-0.35, 2.1, 0.05], [0.35, 2.1, 0.05]),
-  sad: pose(0.3, [-0.24, 0.82, 0.1], [0.24, 0.82, 0.1], 0.1, 0.16),
-  wave: pose(-0.02, [-0.42, 1.95, 0.1], [0.3, 0.98, 0.1]),
+  sad: pose(0.3, [-0.3, 0.6, 0.1], [0.3, 0.6, 0.1], 0.1, 0.16),
+  wave: pose(-0.02, [-0.5, 1.8, 0.1], [0.42, 0.78, 0.1]),
 };
 
 const AFTER = { spike: 'spikeAfter', receive: 'receiveAfter', set: 'setAfter', tip: 'tipAfter', block: 'block', dive: 'dive' };
@@ -70,12 +71,174 @@ const TOUCH = {
   block: [[-0.14, 0, 0.04], [0.14, 0, 0.04]],
 };
 
-// Nhân vật cao khoảng 1,75 m, mặt nhìn về z dương
-export function createCharacter(teamColor) {
-  const shirt = material(teamColor);
-  const skin = material(COLORS.skin);
-  const shorts = material(COLORS.shorts);
-  const shoe = material(COLORS.line);
+// Ngoại hình của bốn người trên sân (tự thiết kế)
+const LOOKS = [
+  { skin: 0xf3cba6, hair: 0x7a4526, style: 'spiky', number: 7, shoe: 0xffffff },
+  { skin: 0xdfa77c, hair: 0x25a796, style: 'ponytail', number: 4, shoe: 0xffd23c },
+  { skin: 0xf8dcc3, hair: 0xe8623c, style: 'curls', number: 12, shoe: 0x6ee08a },
+  { skin: 0xb27650, hair: 0x2a2733, style: 'flattop', number: 9, shoe: 0xff6a5a },
+];
+
+// Mặt vẽ trên quả cầu đầu; giữa mặt ở 1/4 chiều ngang ảnh
+function faceTexture(skin, mood) {
+  return canvasTexture(512, 256, (context, w, h) => {
+    context.fillStyle = css(skin);
+    context.fillRect(0, 0, w, h);
+    context.strokeStyle = context.fillStyle = '#211a1c';
+    context.lineWidth = 5;
+    context.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      const x = 128 + side * 34;
+      context.beginPath();
+      if (mood === 'happy') {
+        context.arc(x, 140, 11, Math.PI * 1.15, Math.PI * 1.85);
+        context.stroke();
+      } else {
+        context.ellipse(x, 136, 8, 12, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+      // Lông mày
+      context.beginPath();
+      context.moveTo(x - 13, mood === 'sad' ? 116 + side * 4 : 111);
+      context.lineTo(x + 13, mood === 'sad' ? 116 - side * 4 : 111);
+      context.stroke();
+    }
+    context.beginPath();
+    if (mood === 'happy') {
+      context.arc(128, 162, 17, 0, Math.PI);
+      context.fill();
+    } else {
+      if (mood === 'sad') context.arc(128, 180, 12, Math.PI * 1.2, Math.PI * 1.8);
+      else context.arc(128, 160, 12, Math.PI * 0.2, Math.PI * 0.8);
+      context.stroke();
+    }
+    for (const side of [-1, 1]) {
+      context.fillStyle = 'rgba(255,110,110,0.35)';
+      context.beginPath();
+      context.ellipse(128 + side * 55, 158, 13, 8, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+  });
+}
+
+function createHair({ style, hair }) {
+  const group = new THREE.Group();
+  const mat = toon(hair, { side: THREE.DoubleSide });
+  const cap = part(new THREE.SphereGeometry(HEAD * 1.08, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), mat);
+  cap.rotation.x = -0.5;
+  group.add(cap);
+
+  // Đặt một khối theo hướng (x, y, z) tính từ tâm đầu; chỏm nhọn quay ra ngoài
+  const UP = new THREE.Vector3(0, 1, 0);
+  const put = (geometry, x, y, z, distance) => {
+    const direction = new THREE.Vector3(x, y, z).normalize();
+    const mesh = part(geometry, mat);
+    mesh.position.copy(direction).multiplyScalar(distance);
+    mesh.quaternion.setFromUnitVectors(UP, direction);
+    group.add(mesh);
+  };
+
+  if (style === 'spiky') {
+    const spike = new THREE.ConeGeometry(0.1, 0.27, 6);
+    for (const [x, y, z] of [[0, 1, 0.25], [-0.6, 0.8, 0.1], [0.6, 0.8, 0.1], [0, 0.8, -0.6], [-0.7, 0.4, -0.6],
+      [0.7, 0.4, -0.6], [-0.9, 0.3, 0], [0.9, 0.3, 0], [0, 0.2, -1], [-0.3, 0.9, -0.4], [0.3, 0.9, -0.4]]) {
+      put(spike, x, y, z, HEAD * 1.12);
+    }
+  } else if (style === 'ponytail') {
+    put(new THREE.SphereGeometry(0.11, 14, 10), 0, 0.6, -0.8, HEAD * 1.12);
+    const tail = part(new THREE.ConeGeometry(0.11, 0.42, 10), mat, 0, -0.02, -HEAD - 0.13);
+    tail.rotation.x = Math.PI - 0.35;
+    group.add(tail);
+    for (const side of [-1, 1]) {
+      const lock = part(new THREE.ConeGeometry(0.06, 0.24, 8), mat, side * HEAD * 0.96, -0.07, 0.07);
+      lock.rotation.x = Math.PI;
+      group.add(lock);
+    }
+  } else if (style === 'curls') {
+    const curl = new THREE.SphereGeometry(0.11, 12, 9);
+    for (const [x, y, z] of [[0, 1, 0.3], [-0.55, 0.8, 0.35], [0.55, 0.8, 0.35], [0, 0.95, -0.35], [-0.65, 0.75, -0.2],
+      [0.65, 0.75, -0.2], [-0.95, 0.2, -0.2], [0.95, 0.2, -0.2], [0, 0.45, -0.9], [-0.6, 0.1, -0.75],
+      [0.6, 0.1, -0.75], [0, -0.2, -1]]) {
+      put(curl, x, y, z, HEAD * 1.07);
+    }
+  } else {
+    const top = part(new THREE.CylinderGeometry(0.23, 0.26, 0.17, 16), mat, 0, HEAD * 0.97, -0.03);
+    top.rotation.x = -0.12;
+    group.add(top);
+  }
+  return group;
+}
+
+// Bảng tên trên đầu
+function createTag() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  sprite.scale.set(1.25, 0.31, 1);
+  sprite.position.y = 2;
+  sprite.renderOrder = 12;
+  sprite.visible = false;
+  return {
+    sprite,
+    set(text) {
+      sprite.visible = Boolean(text);
+      if (!text) return;
+      const context = canvas.getContext('2d');
+      context.clearRect(0, 0, 256, 64);
+      context.font = 'bold 30px system-ui, sans-serif';
+      const width = Math.min(250, context.measureText(text).width + 34);
+      context.fillStyle = 'rgba(255,255,255,0.88)';
+      context.beginPath();
+      context.roundRect(128 - width / 2, 10, width, 44, 22);
+      context.fill();
+      context.fillStyle = '#23242e';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(text, 128, 33, 230);
+      texture.needsUpdate = true;
+    },
+  };
+}
+
+// Nhân vật cao khoảng 1,7 m, mặt nhìn về z dương
+export function createCharacter(teamColor, index = 0) {
+  const look = LOOKS[index % LOOKS.length];
+  // Áo: màu đội, vai và sườn trắng, số ở ngực và lưng
+  const jersey = canvasTexture(256, 128, () => {});
+  const paint = (color) => {
+    const context = jersey.image.getContext('2d');
+    context.fillStyle = css(color);
+    context.fillRect(0, 0, 256, 128);
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, 256, 12);
+    for (const x of [58, 186]) context.fillRect(x, 0, 12, 128);
+    context.font = 'bold 56px system-ui, sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.lineWidth = 7;
+    context.strokeStyle = '#15131a';
+    for (const x of [0, 128, 256]) {
+      context.strokeText(look.number, x, 66);
+      context.fillText(look.number, x, 66);
+    }
+    jersey.needsUpdate = true;
+  };
+  paint(teamColor);
+
+  const shirt = toon(0xffffff, { map: jersey });
+  const sleeve = toon(teamColor);
+  const skin = toon(look.skin);
+  const shorts = toon(0x262b3d);
+  const shoe = toon(look.shoe);
+  const faces = {
+    normal: faceTexture(look.skin, 'normal'),
+    happy: faceTexture(look.skin, 'happy'),
+    sad: faceTexture(look.skin, 'sad'),
+  };
+  const face = toon(0xffffff, { map: faces.normal });
 
   const group = new THREE.Group();
   const body = new THREE.Group(); // cả người, ngả quanh chân khi lao
@@ -86,24 +249,37 @@ export function createCharacter(teamColor) {
   body.add(pelvis);
   pelvis.add(upper);
 
-  upper.add(part(new THREE.CapsuleGeometry(0.2, 0.34, 4, 12), shirt, 0, 1.17 - HIP, 0));
-  head.position.y = 1.64 - HIP;
-  head.add(part(new THREE.SphereGeometry(0.16, 20, 16), skin));
-  head.add(part(new THREE.BoxGeometry(0.18, 0.05, 0.04), shorts, 0, 0.02, 0.145)); // mắt, cho thấy hướng nhìn
+  upper.add(part(new THREE.CylinderGeometry(0.17, 0.23, 0.4, 20, 1), shirt, 0, 0.86 - HIP, 0));
+  const shoulders = part(new THREE.SphereGeometry(0.17, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), sleeve, 0, 1.06 - HIP, 0);
+  shoulders.scale.y = 0.6;
+  upper.add(shoulders);
+  head.position.y = HEAD_Y - HIP;
+  head.add(part(new THREE.SphereGeometry(HEAD, 32, 22), face), createHair(look));
+  for (const side of [-1, 1]) head.add(part(new THREE.SphereGeometry(0.055, 10, 8), skin, side * HEAD, -0.02, 0));
   upper.add(head);
-  pelvis.add(part(new THREE.CylinderGeometry(0.19, 0.17, 0.2, 12), shorts, 0, 0.02, 0));
+  pelvis.add(part(new THREE.CylinderGeometry(0.225, 0.2, 0.18, 16), shorts, 0, 0.02, 0));
 
-  const handGeometry = new THREE.SphereGeometry(0.09, 16, 12);
+  const handGeometry = new THREE.SphereGeometry(0.115, 18, 14);
   const hands = POSES.idle.hands.map(([x, y, z]) => part(handGeometry, skin, x, y - HIP, z));
   upper.add(...hands);
 
+  const footGeometry = new THREE.CapsuleGeometry(0.095, 0.1, 5, 12).rotateX(Math.PI / 2);
   const legs = [-1, 1].map((side) => {
-    const thigh = part(new THREE.CapsuleGeometry(0.09, BONE - 0.06, 4, 8), shorts);
-    const shin = part(new THREE.CapsuleGeometry(0.07, BONE - 0.04, 4, 8), skin);
-    const foot = part(new THREE.BoxGeometry(0.13, 0.09, 0.24), shoe);
+    const thigh = part(new THREE.CapsuleGeometry(0.095, BONE - 0.08, 4, 10), shorts);
+    const shin = part(new THREE.CapsuleGeometry(0.07, BONE - 0.05, 4, 10), skin);
+    const foot = part(footGeometry, shoe);
     body.add(thigh, shin, foot);
     return { side, thigh, shin, foot, target: new THREE.Vector3(side * 0.14, ANKLE, 0) };
   });
+
+  // Bóng tròn dưới chân, luôn nằm trên sàn
+  const blob = new THREE.Mesh(
+    new THREE.CircleGeometry(0.36, 28),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }),
+  );
+  blob.rotation.x = -Math.PI / 2;
+  const tag = createTag();
+  group.add(blob, tag.sprite);
 
   let phase = 0; // vòng bước chân, 0..1
   let time = 0;
@@ -139,7 +315,7 @@ export function createCharacter(teamColor) {
   function solveLeg(leg) {
     hip.set(leg.side * HIP_WIDTH, pelvis.position.y, 0);
     reachDir.subVectors(leg.target, hip);
-    const length = clamp(reachDir.length(), 0.25, BONE * 2 - 0.001);
+    const length = clamp(reachDir.length(), 0.18, BONE * 2 - 0.001);
     reachDir.normalize();
     leg.foot.position.copy(hip).addScaledVector(reachDir, length);
     bend.set(0, 0, 1).addScaledVector(reachDir, -reachDir.z).normalize();
@@ -219,7 +395,7 @@ export function createCharacter(teamColor) {
     const dirX = speed > 0.05 ? velocity.x / speed : 0;
     const dirZ = speed > 0.05 ? velocity.y / speed : 1;
     const side = Math.abs(dirX);
-    const cycle = (1.1 + 0.22 * speed) * (1 - 0.45 * side); // đi ngang thì bước ngắn, nhanh
+    const cycle = (0.85 + 0.17 * speed) * (1 - 0.45 * side); // đi ngang thì bước ngắn, nhanh
     const duty = sprinting ? 0.32 : speed < 2 ? 0.6 : 0.38; // phần vòng bước chân chạm sàn
     const turning = speed < 0.5 ? Math.min(1.5, Math.abs(turn)) * 0.18 * dt : 0; // xoay tại chỗ cũng nhấc chân
     phase = (phase + (moved + turning) / cycle) % 1;
@@ -235,7 +411,7 @@ export function createCharacter(teamColor) {
       } else {
         const u = (t - duty) / (1 - duty);
         along = -span / 2 + span * u * u * (3 - 2 * u);
-        lift = Math.sin(Math.PI * u) * (0.1 + 0.03 * speed);
+        lift = Math.sin(Math.PI * u) * (0.08 + 0.025 * speed);
       }
       leg.target.set(
         leg.side * stance + dirX * along * weight,
@@ -263,6 +439,9 @@ export function createCharacter(teamColor) {
     landing = Math.max(0, landing - dt / 0.28);
 
     const name = chooseName(player, { serve, ball });
+    face.map = name === 'cheer' || name === 'wave' ? faces.happy : name === 'sad' ? faces.sad : faces.normal;
+    blob.position.y = 0.012 - group.position.y;
+    blob.scale.setScalar(Math.max(0.55, 1 - group.position.y * 0.35));
     const target = POSES[name];
     const k = smooth(18, dt);
 
@@ -290,7 +469,7 @@ export function createCharacter(teamColor) {
       const tuck = clamp((player.vy + 3) / 6, 0, 1);
       const back = name === 'windup' || name === 'spikeAfter' ? 0.34 : 0.12;
       legs.forEach((leg) => {
-        point.set(leg.side * 0.13, ANKLE + tuck * (leg.side < 0 ? 0.22 : 0.15), -tuck * back);
+        point.set(leg.side * 0.13, ANKLE + tuck * (leg.side < 0 ? 0.16 : 0.1), -tuck * back * 0.8);
         leg.target.lerp(point, smooth(16, dt));
       });
     } else {
@@ -298,8 +477,8 @@ export function createCharacter(teamColor) {
     }
     const breathe = name === 'idle' ? Math.sin(time * 3) * 0.008 : 0;
     const hop = name === 'cheer' ? Math.abs(Math.sin(time * 7)) * 0.16 : 0;
-    body.position.y = (body.rotation.x / 1.4) * 0.2 + hop;
-    pelvis.position.y = HIP - crouch + bob + breathe;
+    body.position.y = (body.rotation.x / 1.4) * 0.32 + hop;
+    pelvis.position.y = HIP - crouch * 0.65 + bob + breathe;
     legs.forEach(solveLeg);
 
     // Tay
@@ -339,7 +518,12 @@ export function createCharacter(teamColor) {
   return {
     group,
     animate,
-    setColor: (color) => shirt.color.setHex(color),
+    setColor(color) {
+      paint(color);
+      sleeve.color.setHex(color);
+    },
+    // text rỗng: ẩn bảng tên
+    setName: tag.set,
     // Gọi đúng bước logic bóng được đánh; at = chỗ bóng lúc đó
     contact(type, at) {
       touch = { type, time: 0, at: new THREE.Vector3(at.x, at.y, at.z) };

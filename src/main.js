@@ -13,6 +13,8 @@ import { createBot } from './ai/bot.js';
 import { createDrill, stepDrill } from './training/drills.js';
 import { createScene } from './render/scene.js';
 import { createCourt } from './render/court.js';
+import { createHints } from './ui/hints.js';
+import { viewOrder } from './net/view.js';
 import { createCamera } from './render/camera.js';
 import { createCharacter } from './render/character.js';
 import { createAim } from './render/aim.js';
@@ -30,17 +32,15 @@ import { createSession } from './net/session.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
 document.body.prepend(renderer.domElement);
 
 const scene = createScene();
-let court = createCourt();
-let courtMode = '2v2';
-scene.add(court);
+let court = null;
+let courtKey = ''; // chế độ + khung cảnh của sân đang dựng
 const view = createCamera();
 const input = createInput(renderer.domElement);
 const aim = createAim();
-const characters = TEAMS.map((team) => createCharacter(team === 1 ? COLORS.teamA : COLORS.teamB));
+const characters = TEAMS.map((team, id) => createCharacter(team === 1 ? COLORS.teamA : COLORS.teamB, id));
 const ballView = createBallView();
 const reachRing = createReachRing();
 const zone = createZone();
@@ -54,6 +54,8 @@ const audio = createAudio();
 audio.setMuted(!settings.sound);
 const message = createMessage(document.querySelector('#message'));
 const hud = createHud(document.body);
+const hints = createHints(document.querySelector('#keys'));
+const BOT_NAMES = ['Tí', 'Mít', 'Bông', 'Sơn'];
 const staminaBar = document.querySelector('#stamina-fill');
 const topBar = document.querySelector('#top');
 const corner = document.querySelector('#corner');
@@ -99,6 +101,7 @@ const menu = createMenu(document.querySelector('#menu'), settings, {
     saveSettings(settings);
     audio.setMuted(!settings.sound);
     if (name === 'mode') showMainMenu();
+    else if (name === 'venue') matchCourt();
   },
   onAction(action, value) {
     audio.unlock();
@@ -150,15 +153,30 @@ window.addEventListener('beforeunload', (event) => {
   if (screen === null || screen === 'pause' || screen === 'netpause') event.preventDefault();
 });
 
-// Dựng lại sân khi đổi chế độ
+// Dựng lại sân khi đổi chế độ hoặc khung cảnh
 function matchCourt() {
-  if (game.mode === courtMode) return;
-  courtMode = game.mode;
-  scene.remove(court);
-  court.traverse((mesh) => mesh.geometry?.dispose());
-  court = createCourt();
+  scene.setTheme(settings.venue);
+  const key = `${game.mode} ${settings.venue}`;
+  if (key === courtKey) return;
+  courtKey = key;
+  if (court) {
+    scene.remove(court);
+    court.traverse((mesh) => mesh.geometry?.dispose());
+  }
+  court = createCourt(settings.venue);
   scene.add(court);
   indicators.resize();
+}
+
+// Bảng tên: người thật hay bot (nhân vật của mình không cần tên)
+function nameCharacters() {
+  const humans = online?.room
+    ? viewOrder(online.room.slots.map((s) => s.team), online.room.you).map((seat) => online.room.slots[seat].human)
+    : [];
+  characters.forEach((character, id) => {
+    const used = id > 0 && Boolean(game.players[id]) && !drill;
+    character.setName(!used ? '' : humans[id] ? 'Người chơi' : `BOT ${BOT_NAMES[id]}`);
+  });
 }
 
 function reset() {
@@ -175,6 +193,8 @@ function reset() {
   trail.clear();
   effects.clear();
   toucher = null;
+  ballView.setTeam(0);
+  nameCharacters();
   view.cut();
   ballView.group.visible = false;
   prediction = null;
@@ -239,6 +259,7 @@ function enterRoom(action) {
   online ??= createSession({
     room(room) {
       menu.setLobby(room);
+      if (online?.playing) nameCharacters(); // có người rời: bot vào thay
       if (screen === 'online') open('lobby');
     },
     start: startOnline,
@@ -374,9 +395,10 @@ function playBallSound(event) {
 
 // Phần hình của một sự kiện, dùng cả khi chơi lẫn khi xem lại
 function show(event) {
-  if (event.type === 'swing' || (event.type === 'contact' && event.hit)) trail.setTeam(game.players[event.id].team);
   if (event.type === 'swing' || (event.type === 'contact' && event.hit)) {
     toucher = event.id;
+    trail.setTeam(game.players[event.id].team);
+    ballView.setTeam(game.players[event.id].team);
     trail.clear(); // vệt mới bắt đầu từ chỗ đánh, không gập góc với đường cũ
     effects.hit(event.at, event.type === 'swing' || event.action === 'spike' || event.action === 'block');
     if (event.id === 0) holdArmed = false;
@@ -412,6 +434,7 @@ function handle(events) {
       prediction = null;
       previous = snapshot(); // đội hình xếp lại tức thì, không trượt
       toucher = null;
+      ballView.setTeam(0);
       lastRecord = record;
       record = [];
     } else if (event.type === 'attempt') {
@@ -602,7 +625,7 @@ renderer.setAnimationLoop((time) => {
   ballView.group.visible &&= showBall;
   if (showBall) {
     const landing = replay || !settings.landing ? null : prediction;
-    ballView.update(ball, blend(from.ball, ball, ballPosition), landing, animationTime);
+    ballView.update(ball, blend(from.ball, ball, ballPosition), landing, animationTime, view.camera);
   }
   const flying = showBall && ball.active ? ballPosition : null;
 
@@ -659,6 +682,7 @@ renderer.setAnimationLoop((time) => {
     ? serveStyle(game.players[0].y > 0, keys.x, -keys.z)
     : null;
   hud.update(game, drill, settings.hints, style);
+  hints.update(game, player);
   renderer.render(scene, view.camera);
 });
 

@@ -5,7 +5,7 @@ import { COLORS } from '../config.js';
 export function createZone() {
   const mesh = new THREE.Mesh(
     new THREE.CircleGeometry(1, 48),
-    new THREE.MeshBasicMaterial({ color: COLORS.aim, transparent: true, opacity: 0.35, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: COLORS.ready, transparent: true, opacity: 0.5, depthWrite: false }),
   );
   mesh.rotation.x = -Math.PI / 2;
   mesh.visible = false;

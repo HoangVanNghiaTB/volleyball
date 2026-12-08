@@ -1,54 +1,81 @@
 html, body { margin: 0; height: 100%; overflow: hidden; }
-body { font: 15px system-ui, sans-serif; color: #fff; user-select: none; }
+body { font: 600 15px ui-rounded, 'Segoe UI', system-ui, sans-serif; color: #23242e; user-select: none; }
 canvas { display: block; }
 [hidden] { display: none !important; }
 
 #top {
-  position: fixed; top: 10px; left: 0; right: 0; display: flex; flex-direction: column;
+  position: fixed; top: 8px; left: 0; right: 0; display: flex; flex-direction: column;
   align-items: center; gap: 6px; pointer-events: none; text-align: center;
 }
-#board, .panel { max-width: 92vw; padding: 6px 14px; border-radius: 6px; background: rgba(35, 41, 46, 0.75); }
-#board { display: flex; gap: 16px; align-items: center; }
+.panel {
+  max-width: 92vw; padding: 5px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
 .panel:empty { display: none; }
 .small { font-size: 13px; }
-#board b { display: inline-block; min-width: 1.6em; border-radius: 4px; text-align: center; font-size: 20px; }
-#board .a { background: #e07a3f; }
-#board .b { background: #3d6fb6; }
-#board i { font-style: normal; color: #f2c14e; }
-#message { font-weight: 600; font-size: 18px; }
+#message { font-weight: 800; font-size: 19px; }
 
-#corner {
-  position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; pointer-events: none;
-  border-radius: 6px; background: rgba(35, 41, 46, 0.75); font-size: 13px;
+/* Bảng điểm */
+#board { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.score {
+  display: flex; align-items: stretch; overflow: hidden; border: 3px solid #fff; border-radius: 999px;
+  background: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
 }
-#stamina { width: 220px; margin-top: 5px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); }
-#stamina-fill { height: 100%; width: 100%; border-radius: 2px; background: #f2c14e; }
+.team { display: flex; align-items: center; justify-content: center; min-width: 88px; padding: 0 12px; color: #fff; font-weight: 800; }
+.team.a { background: #2f9bf0; }
+.team.b { background: #ec4aa6; }
+.points { display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 24px; }
+.points b { min-width: 1.4em; font-weight: 800; }
+.points i { font-style: normal; font-size: 12px; color: #f5a623; }
+.pill {
+  display: flex; align-items: center; gap: 5px; padding: 2px 12px; border-radius: 999px;
+  background: #fff; font-size: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid #8a8d9c; }
+.dot.a { background: #2f9bf0; border-color: #2f9bf0; }
+.dot.b { background: #ec4aa6; border-color: #ec4aa6; }
 
-#menu {
-  position: fixed; inset: 0; display: flex; overflow: auto;
-  background: rgba(35, 41, 46, 0.35);
+#serve-note {
+  position: fixed; top: 14px; right: 20px; max-width: 28vw; color: #fff; font-weight: 800; font-size: 21px;
+  text-align: right; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65); pointer-events: none;
 }
+
+/* Phím gợi ý ở góc phải dưới */
+#corner { position: fixed; right: 14px; bottom: 12px; pointer-events: none; }
+#keys { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.key { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 13px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.key kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 6px;
+  border-radius: 7px; background: #23242e; border: 2px solid #fff; font: 800 11px ui-rounded, system-ui, sans-serif;
+  text-shadow: none;
+}
+.key.off { opacity: 0.35; }
+#stamina { width: 130px; margin: 7px 0 0 auto; height: 7px; border: 2px solid #fff; border-radius: 6px; background: rgba(35, 36, 46, 0.6); }
+#stamina-fill { height: 100%; width: 100%; border-radius: 4px; background: #ffd54a; }
+
+#menu { position: fixed; inset: 0; display: flex; overflow: auto; background: rgba(20, 30, 50, 0.18); }
 .card {
-  display: flex; flex-direction: column; gap: 10px; width: min(340px, 86vw); margin: auto;
-  padding: 22px 24px; border-radius: 12px; background: rgba(35, 41, 46, 0.94); text-align: center;
+  display: flex; flex-direction: column; gap: 9px; width: min(380px, 88vw); margin: auto;
+  padding: 18px 24px; border: 3px solid #23242e; border-radius: 20px; background: rgba(255, 255, 255, 0.96);
+  text-align: center; box-shadow: 0 6px 0 rgba(35, 36, 46, 0.55);
 }
-.wide { width: min(560px, 86vw); }
+.wide { width: min(580px, 88vw); }
 h1, h2, p { margin: 0; }
-h1 { font-size: 26px; }
+h1 { font-size: 30px; font-weight: 900; }
 button {
-  padding: 8px 12px; border: 0; border-radius: 6px; cursor: pointer;
-  background: #4a5257; color: #fff; font: inherit;
+  padding: 7px 12px; border: 0; border-radius: 999px; cursor: pointer;
+  background: #e8eaf1; color: #23242e; font: inherit;
 }
-button:hover { background: #5d676d; }
-button.primary { background: #e07a3f; font-weight: 600; font-size: 17px; }
-button.primary:hover { background: #ee8c52; }
-button.selected { background: #f2c14e; color: #23292e; font-weight: 600; }
+button:hover { background: #d8dbe6; }
+button.primary { background: #ec4aa6; color: #fff; font-weight: 800; font-size: 18px; box-shadow: 0 3px 0 #a92c73; }
+button.primary:hover { background: #f562b5; }
+button.selected { background: #35c98a; color: #fff; font-weight: 800; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.row div { display: flex; gap: 4px; }
-.row button { padding: 5px 10px; font-size: 14px; }
+.row div { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.row button { padding: 4px 10px; font-size: 13px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 table { border-collapse: collapse; text-align: left; font-size: 14px; }
-th { padding: 3px 14px 3px 0; white-space: nowrap; color: #f2c14e; }
+th { padding: 3px 14px 3px 0; white-space: nowrap; color: #c92f83; }
 
 /* Thanh lực phát bóng và nhảy */
 #charge {
@@ -69,12 +96,12 @@ th { padding: 3px 14px 3px 0; white-space: nowrap; color: #f2c14e; }
 /* Chơi online */
 .join { display: flex; gap: 8px; }
 .join input {
-  flex: 1; min-width: 0; padding: 8px 10px; border: 0; border-radius: 6px; font: inherit;
+  flex: 1; min-width: 0; padding: 8px 10px; border: 2px solid #23242e; border-radius: 6px; font: inherit;
   text-align: center; text-transform: uppercase; letter-spacing: 4px;
 }
 .join input::placeholder { text-transform: none; letter-spacing: 0; }
-.error { color: #ff9c8a; }
+.error { color: #c8352a; }
 .error:empty { display: none; }
 .slots { display: flex; flex-direction: column; gap: 6px; }
 button:disabled { cursor: default; opacity: 0.75; }
-h2 span { color: #f2c14e; letter-spacing: 4px; }
+h2 span { color: #ec4aa6; letter-spacing: 4px; }

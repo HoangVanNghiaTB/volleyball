@@ -8,10 +8,21 @@ export function createAim() {
   const point = { x: 0, z: -COURT.length / 4 };
 
   const marker = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: COLORS.aim });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.26, 32), mat);
-  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), mat);
-  for (const mesh of [ring, dot]) {
+  const mat = new THREE.MeshBasicMaterial({ color: COLORS.aim, depthWrite: false, transparent: true });
+  // Vòng tròn với dấu cộng ở giữa
+  const shapes = [
+    new THREE.RingGeometry(0.26, 0.31, 40),
+    new THREE.PlaneGeometry(0.24, 0.055),
+    new THREE.PlaneGeometry(0.055, 0.24),
+  ];
+  const edge = new THREE.Mesh(
+    new THREE.RingGeometry(0.31, 0.35, 40),
+    new THREE.MeshBasicMaterial({ color: 0x15131a, depthWrite: false, transparent: true, opacity: 0.8 }),
+  );
+  edge.rotation.x = -Math.PI / 2;
+  marker.add(edge);
+  for (const geometry of shapes) {
+    const mesh = new THREE.Mesh(geometry, mat);
     mesh.rotation.x = -Math.PI / 2;
     marker.add(mesh);
   }
@@ -26,7 +37,7 @@ export function createAim() {
       point.x = THREE.MathUtils.clamp(hit.x, -maxX, maxX);
       point.z = THREE.MathUtils.clamp(hit.z, -maxZ, maxZ);
     }
-    marker.position.set(point.x, 0.01, point.z);
+    marker.position.set(point.x, 0.018, point.z);
   }
 
   return { marker, point, update };

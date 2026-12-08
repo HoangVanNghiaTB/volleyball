@@ -64,14 +64,21 @@ function setUpServe(game) {
   holdBall(game);
 }
 
+// Chỗ quả bóng nằm trên tay phải, theo hướng người đang quay mặt
+export function handPoint({ x, y, z, facing }) {
+  const side = -0.58; // trong hệ của nhân vật, bên phải là x âm
+  const forward = 0.2;
+  return {
+    x: x + side * Math.cos(facing) + forward * Math.sin(facing),
+    y: y + 0.9,
+    z: z - side * Math.sin(facing) + forward * Math.cos(facing),
+  };
+}
+
 // Bóng nằm trên tay người phát
 function holdBall(game, lift = 0) {
-  const server = game.players[game.serverId];
-  Object.assign(game.ball, createBall(), {
-    x: server.x - Math.sin(server.facing + Math.PI / 2) * 0.2,
-    y: server.y + 1.1 + lift,
-    z: server.z + Math.cos(server.facing) * 0.35,
-  });
+  const at = handPoint(game.players[game.serverId]);
+  Object.assign(game.ball, createBall(), at, { y: at.y + lift });
 }
 
 // Người phát phải đứng (và giậm nhảy) sau vạch cuối sân
@@ -192,7 +199,7 @@ function startServe(game, command) {
 // Đường tung của người chơi: bóng rơi đúng điểm ngắm (trong tầm tung), giữ chuột lâu thì tung cao hơn
 export function tossPlan(server, command) {
   const charge = command.charge ?? 0.5;
-  const from = { x: server.x, y: 2, z: server.z - server.team * 0.3 };
+  const from = handPoint(server);
   const dx = command.aimX - server.x;
   const dz = command.aimZ - server.z;
   const scale = Math.min(1, SERVE.tossRange / (Math.hypot(dx, dz) || 1));

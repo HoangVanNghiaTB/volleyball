@@ -12,7 +12,7 @@ const between = (min, max, random) => min + random() * (max - min);
 const inZone = (zone, x, z) => Math.hypot(x - zone.x, z - zone.z) <= zone.radius;
 
 export const DRILLS = {
-  receive: { title: 'Đỡ bóng', tip: 'Chạy tới vòng trắng, bấm chuột trái khi bóng ngang hông. Đưa bóng vào vùng vàng.' },
+  receive: { title: 'Đỡ bóng', tip: 'Chạy tới vòng cam, bấm chuột trái khi bóng ngang hông. Đưa bóng vào vùng vàng.' },
   set: { title: 'Chuyền hai', tip: 'Đứng dưới bóng, ngắm vùng vàng sát lưới, bấm E (giữ lâu hơn để tích lực).' },
   spike: { title: 'Đập bóng', tip: 'Bóng bắt đầu rơi thì nhả Space để nhảy, rồi bấm chuột trái. Đập vào vùng vàng.' },
   serve: { title: 'Phát bóng', tip: 'Ngắm gần chân để tung, giữ-thả chuột trái; rồi ngắm vùng vàng, giữ-thả lần nữa để đánh.' },
